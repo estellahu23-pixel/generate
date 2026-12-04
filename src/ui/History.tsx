@@ -4,9 +4,10 @@ import { STREET_NAMES } from '../engine/game';
 import {
   BACKUP_EVERY, buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, lastExport, loadHands, updateNote,
 } from '../storage';
+import type { EquityPreset } from './Equity';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
-export default function History({ version, onChange }: { version: number; onChange: () => void }) {
+export default function History({ version, onChange, onOpenEquity }: { version: number; onChange: () => void; onOpenEquity: (p: EquityPreset) => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hands = useMemo(() => loadHands(), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -50,7 +51,7 @@ export default function History({ version, onChange }: { version: number; onChan
   };
 
   if (open) {
-    return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} />;
+    return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} onOpenEquity={onOpenEquity} />;
   }
 
   const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
@@ -154,7 +155,7 @@ function Stat({ label, value, tone, hint }: { label: string; value: string; tone
   );
 }
 
-function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => void; onChange: () => void }) {
+function Replay({ hand, onBack, onChange, onOpenEquity }: { hand: HandRecord; onBack: () => void; onChange: () => void; onOpenEquity: (p: EquityPreset) => void }) {
   const steps = useMemo(() => buildReplay(hand), [hand]);
   const [i, setI] = useState(0);
   const [note, setNote] = useState(hand.note ?? '');
@@ -184,6 +185,23 @@ function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => vo
       isHero: p.seat === hand.heroSeat,
     };
   });
+  // Hero vs everyone still in at this step. Cards the opponent showed at showdown are used as-is;
+  // hands that were never shown stay random, since you could not have known them.
+  const equityAt = (): EquityPreset => {
+    const live = hand.players.filter((p) => !step.folded[p.seat]);
+    const ordered = [hand.players[hand.heroSeat], ...live.filter((p) => p.seat !== hand.heroSeat)];
+    const hidden = ordered.slice(1).filter((p) => !hand.shown[p.seat]).map((p) => p.name);
+    return {
+      players: ordered.slice(0, 6).map((p) => ({
+        mode: 'cards',
+        cards: p.seat === hand.heroSeat || hand.shown[p.seat] ? [...p.hole] : [null, null],
+        text: '',
+      })),
+      board: hand.board.slice(0, step.boardCount),
+      note: `来自手牌记录：${hand.players[hand.heroSeat].position} 的 ${({ 0: 'Preflop', 3: 'Flop', 4: 'Turn', 5: 'River' } as Record<number, string>)[step.boardCount]}。`
+        + (hidden.length ? `${hidden.join('、')} 没有亮牌，按随机手牌计算；可以把他们切换成「范围」更准确。` : '对手的牌是结算时亮出来的。'),
+    };
+  };
   const potNow = step.pot + step.bets.reduce((x, y) => x + y, 0);
   const totalPot = hand.pots.reduce((x, p) => x + p.amount, 0);
 
@@ -218,6 +236,7 @@ function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => vo
         <span className="muted">{i + 1} / {steps.length}</span>
         <button className="primary" onClick={() => setI(i + 1)} disabled={i === steps.length - 1}>下一步 ▶</button>
         <button onClick={() => setI(steps.length - 1)} disabled={i === steps.length - 1} aria-label="跳到结算">⏭</button>
+        <button className="replay-equity" onClick={() => onOpenEquity(equityAt())} disabled={step.folded[hand.heroSeat]}>算这一刻的胜率</button>
       </div>
       <div className="panel">
         <h3>备注 / 复盘</h3>

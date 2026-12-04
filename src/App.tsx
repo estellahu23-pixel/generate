@@ -1,18 +1,24 @@
 import { useCallback, useState } from 'react';
 import History from './ui/History';
 import PlayTable from './ui/PlayTable';
+import Equity, { EquityPreset } from './ui/Equity';
 import Ranges, { RangeFocus } from './ui/Ranges';
 import Rules from './ui/Rules';
 
 declare const __SINGLE_FILE__: boolean;
 
-type Tab = 'play' | 'history' | 'ranges' | 'rules';
+type Tab = 'play' | 'history' | 'ranges' | 'equity' | 'rules';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('play');
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
   const [focus, setFocus] = useState<RangeFocus | null>(null);
+  const [equityPreset, setEquityPreset] = useState<EquityPreset | null>(null);
+  const openEquity = useCallback((p: EquityPreset) => {
+    setEquityPreset(p);
+    setTab('equity');
+  }, []);
   const openRange = useCallback((f: RangeFocus) => {
     setFocus({ ...f });
     setTab('ranges');
@@ -29,6 +35,7 @@ export default function App() {
           <button className={tab === 'play' ? 'active' : ''} onClick={() => setTab('play')}>牌桌</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>手牌记录</button>
           <button className={tab === 'ranges' ? 'active' : ''} onClick={() => setTab('ranges')}>GTO 范围</button>
+          <button className={tab === 'equity' ? 'active' : ''} onClick={() => setTab('equity')}>胜率计算</button>
           <button className={tab === 'rules' ? 'active' : ''} onClick={() => setTab('rules')}>规则与术语</button>
         </nav>
         {!__SINGLE_FILE__ && (
@@ -40,8 +47,9 @@ export default function App() {
       <main>
         {/* Keep the table mounted so a hand in progress survives switching tabs. */}
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
-        {tab === 'history' && <History version={version} onChange={bump} />}
+        {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} />}
         {tab === 'ranges' && <Ranges focus={focus} />}
+        {tab === 'equity' && <Equity preset={equityPreset} />}
         {tab === 'rules' && <Rules />}
       </main>
     </div>

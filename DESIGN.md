@@ -69,6 +69,12 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
   - the result shows a ✓ or × mark plus a word, never colour alone
 - **Side column:** session stats in Fraunces numerals, a compact chart with the hand outlined, and weak spots.
 
+### Equity calculator
+- **Card slots:** empty slots have a dashed outline; filled slots are the white card face; the active slot gets a cobalt ring.
+- **Card picker:** a 4×13 deck grid. Cards already in use fade to 18% opacity.
+- **Results:** each player has a Fraunces equity number and a thin bar (cobalt for you, sky for opponents), with Win and Tie in small type.
+- **Status line:** says whether the run is exact or a simulation, with the ± margin.
+
 ## Motion
 - Timing: 120ms / 200ms, ease-out.
 - New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
@@ -110,6 +116,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the equity calculator, and the mobile nav now scrolls sideways instead of wrapping.
 - 2026-12-04: added the range drill (question card, verdict states and the compact chart).
 - 2026-12-04: added the GTO range-chart page and the chart-based preflop hint, plus the range-raise, range-call and range-fold tokens.
 - **2026-12-04:** first version of the "Ice Deck" redesign, replacing the dark green felt.
