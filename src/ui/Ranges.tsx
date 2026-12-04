@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Drill from './Drill';
 import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 export interface RangeFocus { spotId: string; hand?: string }
@@ -32,7 +33,41 @@ export function FreqBar({ f, className = '' }: { f: Freq; className?: string }) 
   );
 }
 
+/** 13x13 chart. Cells are buttons when onPick is given, otherwise static. */
+export function RangeGrid({ spot, hand, onPick, compact }: { spot: Spot; hand: string | null; onPick?: (h: string) => void; compact?: boolean }) {
+  return (
+    <div className={`range-grid ${compact ? 'compact' : ''}`} role="grid" aria-label={`${spot.title} 范围表`}>
+      {Array.from({ length: 13 }, (_, r) => (
+        <div key={r} role="row" className="range-row">
+          {Array.from({ length: 13 }, (_, c) => {
+            const h = gridLabel(r, c);
+            const f = freqOf(spot, h);
+            const a = f.raise * 100, b = (f.raise + f.call) * 100;
+            const Tag = onPick ? 'button' : 'div';
+            return (
+              <Tag
+                key={h}
+                role="gridcell"
+                className={`rc ${f.raise >= 0.5 ? 'dark' : f.raise + f.call >= 0.5 ? 'mid-call' : ''} ${hand === h ? 'sel' : ''}`}
+                style={{ backgroundImage: `linear-gradient(to right, var(--range-raise) ${a}%, var(--range-call) ${a}% ${b}%, var(--range-fold) ${b}%)` }}
+                title={`${h}：${describeFreq(spot, f)}`}
+                aria-label={`${h}，${describeFreq(spot, f)}`}
+                aria-selected={hand === h}
+                onClick={onPick ? () => onPick(h) : undefined}
+              >
+                {h}
+              </Tag>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Ranges({ focus }: { focus: RangeFocus | null }) {
+  const [mode, setMode] = useState<'chart' | 'drill'>('chart');
+  const [drillSpot, setDrillSpot] = useState<string | undefined>();
   const [spotId, setSpotId] = useState('rfi-UTG');
   const [hand, setHand] = useState<string | null>(null);
 
@@ -40,6 +75,7 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
     if (focus && SPOT_BY_ID.has(focus.spotId)) {
       setSpotId(focus.spotId);
       setHand(focus.hand ?? null);
+      setMode('chart');
     }
   }, [focus]);
 
@@ -60,8 +96,30 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
   const selected = hand ? freqOf(spot, hand) : null;
   const playable = ALL_HANDS.filter((h) => freqOf(spot, h).fold < 1).length;
 
+  const modeSwitch = (
+    <div className="seg-group mode-switch" role="tablist" aria-label="模式">
+      <button role="tab" aria-selected={mode === 'chart'} className={mode === 'chart' ? 'active' : ''} onClick={() => setMode('chart')}>范围表</button>
+      <button role="tab" aria-selected={mode === 'drill'} className={mode === 'drill' ? 'active' : ''} onClick={() => setMode('drill')}>练习</button>
+    </div>
+  );
+
+  if (mode === 'drill') {
+    return (
+      <div className="ranges">
+        {modeSwitch}
+        <Drill
+          lockedSpot={drillSpot}
+          onUnlock={() => setDrillSpot(undefined)}
+          onLock={setDrillSpot}
+          onOpenChart={(id, h) => { setSpotId(id); setHand(h); setMode('chart'); }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="ranges">
+      {modeSwitch}
       <section className="panel range-controls">
         <div className="seg-group" role="tablist" aria-label="场景">
           {KINDS.map(([k, name]) => (
@@ -94,31 +152,7 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
 
       <div className="range-body">
         <section className="panel range-grid-panel">
-          <div className="range-grid" role="grid" aria-label={`${spot.title} 范围表`}>
-            {Array.from({ length: 13 }, (_, r) => (
-              <div key={r} role="row" className="range-row">
-                {Array.from({ length: 13 }, (_, c) => {
-                  const h = gridLabel(r, c);
-                  const f = freqOf(spot, h);
-                  const a = f.raise * 100, b = (f.raise + f.call) * 100;
-                  return (
-                    <button
-                      key={h}
-                      role="gridcell"
-                      className={`rc ${f.raise >= 0.5 ? 'dark' : f.raise + f.call >= 0.5 ? 'mid-call' : ''} ${hand === h ? 'sel' : ''} ${r === c ? 'pair' : ''}`}
-                      style={{ backgroundImage: `linear-gradient(to right, var(--range-raise) ${a}%, var(--range-call) ${a}% ${b}%, var(--range-fold) ${b}%)` }}
-                      title={`${h}：${describeFreq(spot, f)}`}
-                      aria-label={`${h}，${describeFreq(spot, f)}`}
-                      aria-selected={hand === h}
-                      onClick={() => setHand(hand === h ? null : h)}
-                    >
-                      {h}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          <RangeGrid spot={spot} hand={hand} onPick={(h) => setHand(hand === h ? null : h)} />
           <div className="range-legend">
             <span><i className="sw raise" />{spot.raiseLabel} {pct1(totals.raise)}</span>
             {totals.call > 0 && <span><i className="sw call" />{spot.callLabel} {pct1(totals.call)}</span>}
@@ -131,6 +165,7 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
           <section className="panel">
             <h2 className="range-title">{spot.title}</h2>
             <p className="range-sizing">{spot.sizing}</p>
+            <button className="link" onClick={() => { setDrillSpot(spot.id); setMode('drill'); }}>专门练这张表</button>
             {spot.note && <p className="hint-note">{spot.note}</p>}
             {selected && hand ? (
               <div className="range-hand">

@@ -60,6 +60,15 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
   - the legend lists the totals
 - **Hint panel:** shows the chart for the current spot (a FreqBar plus the action in plain words) and links to the full chart with the hand selected.
 
+### Range drill
+- **Question card:** the situation in plain words, large hole cards and the hand label. Underneath is the usual ranked button row (Fold ghost, Call outline, Raise filled) with F, C and R key hints.
+- **After answering:**
+  - the best action gets a success ring
+  - a wrong pick gets an error ring
+  - a minority mixed action gets a neutral ring
+  - the result shows a ✓ or × mark plus a word, never colour alone
+- **Side column:** session stats in Fraunces numerals, a compact chart with the hand outlined, and weak spots.
+
 ## Motion
 - Timing: 120ms / 200ms, ease-out.
 - New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
@@ -101,5 +110,6 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the range drill (question card, verdict states and the compact chart).
 - 2026-12-04: added the GTO range-chart page and the chart-based preflop hint, plus the range-raise, range-call and range-fold tokens.
 - **2026-12-04:** first version of the "Ice Deck" redesign, replacing the dark green felt.
