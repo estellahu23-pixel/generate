@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added three turn question types (转牌好坏, 转牌第二枪, 面对第二枪) and a 转牌 stage in the learning path between flop and river. They reuse the existing postflop card; no new styles.
 - 2026-12-04: reworked the learning path (13 stages, optional stages tagged 可选), added the opponent notes page (list cards with a style pill and tag outlines, an editor with chip pickers, a side guide of collapsible styles) and four postflop question types.
 - 2026-12-04: added the short-stack charts (a third kind group, with stack and ante chip rows) and the river sizing drill. Postflop questions can now accept a near-best answer, shown with the mixed ring, and the five-option grid stacks Check full width on phones.
 - 2026-12-04: added the blind-vs-blind charts (SB limp strategy, BB facing an SB limp) as a fourth kind in the 6 人桌 group.

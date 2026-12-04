@@ -96,7 +96,7 @@ export function cbetQuestion(rng: Rng): PQuestion {
 const VS_OPTS = ['Fold', 'Call', 'Raise'];
 
 /** How much of the villain's range bets, by class and plan. */
-const BET_W: Record<Plan, Record<HClass, number>> = {
+export const BET_W: Record<Plan, Record<HClass, number>> = {
   small: { strong: 1, top: 1, mid: 0.9, draw: 1, weakdraw: 0.85, air: 0.75 },
   big: { strong: 1, top: 1, mid: 0.2, draw: 1, weakdraw: 0.4, air: 0.25 },
   check: { strong: 1, top: 0.3, mid: 0.1, draw: 0.7, weakdraw: 0.15, air: 0.1 },

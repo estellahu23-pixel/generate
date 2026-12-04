@@ -84,6 +84,15 @@ export const STAGES: Stage[] = [
     ],
   },
   {
+    id: 'turn', title: '转牌：第二枪',
+    why: '翻牌下注被跟注后，转牌是继续开第二枪还是放弃？要看两件事：这张转牌帮谁（高张多半帮加注的人，成同花、成顺多半帮跟注的人），以及你的牌对他跟注范围还有多少胜率。',
+    reqs: [
+      { kind: 'acc', label: '转牌好坏', keys: [P('turncard')], n: 30, acc: 0.75 },
+      { kind: 'acc', label: '转牌第二枪', keys: [P('barrel')], n: 40, acc: 0.75 },
+      { kind: 'acc', label: '面对第二枪', keys: [P('vsbarrel')], n: 40, acc: 0.75 },
+    ],
+  },
+  {
     id: 'river', title: '河牌：价值下注和诈唬',
     why: '会数 Outs 才知道听牌值多少；河牌要敢用中等牌拿薄价值、对跟注站下大注，诈唬的比例也要有数。',
     reqs: [

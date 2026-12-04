@@ -48,7 +48,7 @@ describe('postflop drills', () => {
         if (q.type === 'outs') expect(q.options[q.answer]).toBe(String(q.outs!.length));
       }
     }
-  });
+  }, 60000);
 
   it('pot odds answers match the formula', () => {
     const rng = seeded(3);

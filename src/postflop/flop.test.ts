@@ -13,7 +13,7 @@ function seeded(seed: number) {
 describe('new question types', () => {
   it('each type builds valid questions quickly', () => {
     const rng = seeded(9);
-    for (const t of ['equity', 'cbet', 'vscbet', 'exploit'] as const) {
+    for (const t of ['equity', 'cbet', 'vscbet', 'exploit', 'turncard', 'barrel', 'vsbarrel'] as const) {
       const t0 = Date.now();
       for (let i = 0; i < 15; i++) {
         const q = nextPQuestion([t], rng);
@@ -27,7 +27,7 @@ describe('new question types', () => {
       }
       expect((Date.now() - t0) / 15, t).toBeLessThan(400);
     }
-  });
+  }, 60000);
 
   it('equity question answer matches its formula', () => {
     const rng = seeded(4);

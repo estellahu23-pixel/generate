@@ -2,6 +2,7 @@ import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
 import { equityQuestion, exploitQuestion } from './exploit';
 import { cbetQuestion, vsCbetQuestion } from './flop';
+import { barrelQuestion, turnCardQuestion, vsBarrelQuestion } from './turn';
 import { RIVER_POT, riverQuestion, SIZES as RIVER_SIZES, VILLAINS } from './river';
 import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor } from './board';
 
@@ -10,7 +11,7 @@ import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit' | 'turncard' | 'barrel' | 'vsbarrel';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
@@ -25,6 +26,9 @@ export const PTYPES: { type: PType; name: string; group: string; desc: string }[
   { type: 'board', name: '牌面优势', group: '实战', desc: '谁有范围优势、坚果优势，C-bet 怎么打' },
   { type: 'cbet', name: '翻牌 C-bet', group: '实战', desc: '你是翻前加注的人：Check、下小注还是大注' },
   { type: 'vscbet', name: '面对 C-bet', group: '实战', desc: '你是跟注的人：对手下注后弃、跟还是加' },
+  { type: 'turncard', name: '转牌好坏', group: '实战', desc: '哪张转牌对翻前加注的人最有利' },
+  { type: 'barrel', name: '转牌第二枪', group: '实战', desc: '翻牌下注被跟后，转牌继续下注还是放弃' },
+  { type: 'vsbarrel', name: '面对第二枪', group: '实战', desc: '对手转牌又下注，弃、跟还是加' },
   { type: 'riversize', name: '河牌下注尺寸', group: '实战', desc: '面对不同对手，River 该 Check 还是下多大' },
   { type: 'exploit', name: '对手调整', group: '实战', desc: '跟注站、紧的人、疯狂玩家各自怎么打' },
 ];
@@ -416,7 +420,7 @@ function riverSize(rng: Rng): PQuestion {
   };
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion };
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion, turncard: turnCardQuestion, barrel: barrelQuestion, vsbarrel: vsBarrelQuestion };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);
