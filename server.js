@@ -129,7 +129,7 @@ function handleSync(req, res, id) {
   });
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const sync = /^\/api\/sync\/([^/]+)$/.exec((req.url || '').split('?')[0]);
   if (sync) return handleSync(req, res, sync[1]);
   if (req.url?.startsWith('/api/')) return json(res, 404, { error: 'not-found' });
@@ -165,3 +165,13 @@ http.createServer((req, res) => {
     send(req, res, 200, index, { 'Cache-Control': 'no-cache' });
   }
 }).listen(port, '0.0.0.0', () => console.log(`Poker trainer on :${port}${syncDir ? `, sync storage in ${syncDir}` : ', sync disabled (no storage)'}`));
+
+// Railway stops the old container with SIGTERM on every redeploy. Without a handler Node dies by the signal,
+// which Railway reports as a crash. Stop taking connections, let open requests finish, then exit cleanly.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`${sig} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
+}

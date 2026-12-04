@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: server.js shuts down cleanly on SIGTERM (exit 0) and Railway starts it with node directly, so redeploys stop sending "deployment crashed" emails.
 - 2026-12-04: fixed horizontal overflow on phones. The hand list hides its time column under 640px, tightens cell padding, stacks the flags and sits in its own scroll wrapper; chart kind groups put the label above the tabs; the equity range select is capped at the column width. Every tab checked at 375 and 393px.
 - 2026-12-04: the table drawing became a shared SeatTable component and appears in position questions: seat names can be hidden (the player's seat gets an accent-soft fill and a dark ring), folded seats fade to 35%, and a 你 label sits under the player's seat.
 - 2026-12-04: added a position chapter to the preflop guide with two drawings: an SVG table (ice felt, seats tinted by group: early surface, middle sky, late cobalt, blinds surface-2, a D chip by the button) and an order strip for preflop and postflop with the last actor in cobalt.
