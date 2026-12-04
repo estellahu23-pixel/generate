@@ -122,9 +122,10 @@ function CopyButtons({ code }: { code: string }) {
 }
 
 function Created({ code, onDone }: { code: string; onDone: () => void }) {
+  const s = useSyncExternalStore(subscribe, getState);
   return (
     <>
-      <p>同步已开启。这是你的同步码：</p>
+      <p>{s.status === 'error' ? '同步码已经生成并保存在这台设备上。服务器准备好以后会自动开始同步，不用重新生成：' : '同步已开启。这是你的同步码：'}</p>
       <CodeBox code={code} />
       <CopyButtons code={code} />
       <ol className="sync-steps">

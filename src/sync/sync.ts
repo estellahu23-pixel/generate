@@ -179,7 +179,7 @@ export const subscribe = (l: () => void) => { listeners.add(l); return () => { l
 export const getState = () => state;
 
 const MESSAGES: Record<string, string> = {
-  'no-storage': '服务器还没有配置存储空间，暂时不能同步（需要在 Railway 给服务加一个 Volume）。',
+  'no-storage': '服务器还没有配置存储空间，暂时不能同步（需要在 Railway 给服务挂一个 Volume）。挂好后会自动同步，同步码不用改。',
   'too-large': '数据太大，超过了服务器的上限。',
   'too-many': '同步太频繁，稍后会自动再试。',
   'bad-code': '这个同步码的数据解不开，请确认同步码是否正确。',
