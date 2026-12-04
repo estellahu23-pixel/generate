@@ -962,7 +962,9 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .sync-body .sync-error { color: var(--error); font-size: var(--fs-sm); }
 .sync-status { font-size: var(--fs-sm); color: var(--muted); }
 .sync-summary { font-size: var(--fs-sm); padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--surface-2); font-variant-numeric: tabular-nums; }
-.sync-summary .muted { display: block; font-size: var(--fs-xs); }
+.sync-summary { margin: 0 0 var(--s3); display: grid; gap: 2px; }
+.sync-summary .muted { display: block; font-size: var(--fs-xs); margin-top: 2px; }
+.sync-summary .muted-inline { color: var(--muted); font-size: var(--fs-xs); margin-left: 4px; }
 .sync-off { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--muted); }
 @media (max-width: 640px) {
   .sync-body { padding: var(--s4); }

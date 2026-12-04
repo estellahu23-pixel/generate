@@ -176,13 +176,15 @@ function Join({ prefill, onBack }: { prefill: string | null; onBack: () => void 
 }
 
 function Summary() {
-  useSyncExternalStore(subscribe, getState); // refresh after each sync
+  const s = useSyncExternalStore(subscribe, getState); // refresh after each sync
   const x = localSummary();
+  const row = (c: { hands: number; answers: number; cards: number }) => <><b>{c.hands}</b> 手牌 · <b>{c.answers}</b> 道题 · <b>{c.cards}</b> 张复习卡</>;
   return (
-    <p className="sync-summary">
-      这台设备上：<b>{x.hands}</b> 手牌 · <b>{x.answers}</b> 道题 · <b>{x.cards}</b> 张复习卡
-      <span className="muted">（同步好之后，每台设备上的这三个数应该一样）</span>
-    </p>
+    <div className="sync-summary">
+      <div>这台设备：{row(x)}</div>
+      <div>服务器上：{s.server ? <>{row(s.server)}<span className="muted-inline">（第 {s.server.rev} 版）</span></> : '还没同步成功过'}</div>
+      <span className="muted">同步好之后，每台设备和服务器上的这几个数应该一样。</span>
+    </div>
   );
 }
 

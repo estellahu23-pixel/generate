@@ -30,7 +30,12 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
 export interface SyncCfg { code: string }
 export type Status = 'off' | 'syncing' | 'ok' | 'error';
-export interface SyncState { status: Status; at: number | null; error: string | null; dataVersion: number }
+export interface Counts { hands: number; answers: number; cards: number }
+export interface SyncState {
+  status: Status; at: number | null; error: string | null; dataVersion: number;
+  /** What the server holds after the last successful sync, and its revision (for the diagnostics line). */
+  server: (Counts & { rev: number }) | null;
+}
 
 // ---------------- Code ----------------
 
@@ -159,10 +164,11 @@ function writeLocal(snap: Snapshot) {
 }
 
 /** What this device holds, so two devices can be compared at a glance. */
-export function localSummary(): { hands: number; answers: number; cards: number } {
-  const n = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v.length : 0; } catch { return 0; } };
+export function countsOf(snap: Snapshot): Counts {
+  const n = (k: string) => (Array.isArray(snap[k]) ? (snap[k] as unknown[]).length : 0);
   return { hands: n('poker.hands.v1'), answers: n('poker.trainLog.v1'), cards: n('poker.srs.v1') };
 }
+export const localSummary = (): Counts => countsOf(readLocal());
 
 // ---------------- State ----------------
 
@@ -175,7 +181,7 @@ export function loadCfg(): SyncCfg | null {
   }
 }
 
-let state: SyncState = { status: loadCfg() ? 'syncing' : 'off', at: null, error: null, dataVersion: 0 };
+let state: SyncState = { status: loadCfg() ? 'syncing' : 'off', at: null, error: null, dataVersion: 0, server: null };
 const listeners = new Set<() => void>();
 function set(p: Partial<SyncState>) {
   state = { ...state, ...p };
@@ -257,6 +263,7 @@ async function once() {
     }
     if (remote && same(merged, remote)) {
       await saveBase({ code: cfg.code, rev: remoteRev, snap: merged, at: Date.now() });
+      set({ server: { ...countsOf(merged), rev: remoteRev } });
       return;
     }
     const put = await api(url, {
@@ -268,6 +275,7 @@ async function once() {
     if (!put.ok) throw new SyncError((await put.json().catch(() => ({}))).error ?? `http-${put.status}`);
     const { rev } = await put.json();
     await saveBase({ code: cfg.code, rev, snap: merged, at: Date.now() });
+    set({ server: { ...countsOf(merged), rev } });
     return;
   }
   throw new SyncError('busy');
@@ -284,7 +292,7 @@ export async function enable(code: string): Promise<void> {
 export async function disable(): Promise<void> {
   localStorage.removeItem(CFG_KEY);
   await clearBase().catch(() => {});
-  set({ status: 'off', at: null, error: null });
+  set({ status: 'off', at: null, error: null, server: null });
 }
 
 // ---------------- Triggers ----------------
