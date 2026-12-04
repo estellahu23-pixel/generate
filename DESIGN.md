@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: the sync dialog now shows record counts for this device and for the server, pulls when the window gets focus, and warns before joining with a code that has no data on the server (usually a one-letter typo).
 - 2026-12-04: added multi-device sync (header status button and dialog).
 - 2026-12-04: added an 安装到桌面 secondary button in the header. It shows only when the browser offers to install the app (Chrome / Edge) and is hidden on mobile.
 - 2026-12-04: added the board analyzer (牌面分析器) as a second mode of 翻后训练, and a 牌面优势 question type.
