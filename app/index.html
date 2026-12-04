@@ -7,22 +7,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday ritual: quiet, a little mysterious, readable
-   IDEA a reading cloth on a wine-red velvet table, bone-white cards and copper coins laid on it
-   PICTURE the spread itself: cards dealt into their positions, the hexagram built line by line
-   COLOUR velvet #2a0f17 ground, bone #f3ead9 cards, cinnabar seal #e5533d accent, jade #8fd1b5 for 动/good
+/* VOICE everyday ritual: quiet, mysterious, readable
+   IDEA a reading cloth on a midnight-violet table, cream cards edged in gold, brass coins, a star chart
+   PICTURE the spread itself: cards dealt into place, the hexagram built line by line, the four pillars
+   COLOUR violet night #170d2b ground, cream #fbf3dc cards, gold #f6c945 lead accent, coral #ff8a9a for 逆/冲, lilac #c9a8ff for 动
    TYPE Noto Serif SC 900 display + Noto Sans SC text
    LAYOUT tabs on top, the table (spread) full width under a modest title, readings below; phones stack */
-:root{color-scheme:dark;--bg:#2a0f17;--bg2:#3a1620;--line:#5a2a35;--ink:#f6ece0;--mute:#cdb7a9;--bone:#f3ead9;--card-ink:#2a1a14;--red:#e5533d;--jade:#8fd1b5;--gold:#d9b98c}
+:root{color-scheme:dark;--bg:#170d2b;--bg2:#24163f;--line:#3f2b68;--ink:#f6f1ff;--mute:#bcaedd;--bone:#fbf3dc;--card-ink:#2b1b45;--red:#f6c945;--coral:#ff8a9a;--jade:#c9a8ff;--gold:#f6c945;--e0:#7fdc95;--e1:#ff8577;--e2:#e3b072;--e3:#eae4f7;--e4:#73b9ff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip;min-height:100vh;background-image:radial-gradient(ellipse at 50% -10%,#4a1a27 0%,transparent 60%)}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip;min-height:100vh;background-image:radial-gradient(ellipse at 50% -10%,#3b2370 0%,transparent 60%)}
 h1,h2,h3,.serif{font-family:"Noto Serif SC",serif}
 h1{font-size:clamp(28px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:900}
 h2{font-size:24px;margin:0 0 6px;font-weight:700}
 h3{font-size:18px;margin:0}
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
-header{padding:28px 0 0}
+header.wrap{padding-top:28px}
 .top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
 .seal{display:inline-grid;place-items:center;width:44px;height:44px;border:2px solid var(--red);color:var(--red);font:900 20px "Noto Serif SC",serif;border-radius:6px;transform:rotate(-6deg);margin-right:12px;vertical-align:middle}
 .date{color:var(--mute);font-size:15px}
@@ -38,11 +38,11 @@ input[type=text],select{font:16px "Noto Sans SC",sans-serif;background:var(--bg2
 input[type=text]{flex:1 1 260px}
 button{font:500 16px "Noto Sans SC",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--gold)}
-button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.pri{background:var(--gold);border-color:var(--gold);color:#1f1238;font-weight:700}
 button.pri:hover{filter:brightness(1.08)}
 button:disabled{opacity:.45;cursor:default}
 label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);white-space:nowrap}
-.table{background:linear-gradient(#3a1620,#2f111a);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,32px);min-height:260px}
+.table{background:linear-gradient(#26173f,#1d1133);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,32px);min-height:260px}
 .hint{color:var(--mute);text-align:center;margin:8px 0 16px}
 /* cards */
 .slots{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,2vw,20px)}
@@ -50,20 +50,20 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);white-space:
 .slot .lab{font-size:14px;color:var(--gold);text-align:center;line-height:1.3}
 .slot.empty .cd{border:1.5px dashed var(--line);background:none;box-shadow:none}
 .grid9 .slots{display:grid;grid-template-columns:repeat(3,minmax(0,clamp(92px,15vw,132px)));justify-content:center}
-.cd{width:100%;aspect-ratio:2/3.3;border-radius:10px;background:var(--bone);color:var(--card-ink);box-shadow:0 6px 0 #1a080d;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px;text-align:center;animation:deal .45s ease-out both}
-.cd::before{content:"";position:absolute;inset:4px;border:1px solid #c9b48f;border-radius:7px;pointer-events:none}
-.cd .n{font:700 13px "Noto Serif SC",serif;color:#8a5a3a}
+.cd{width:100%;aspect-ratio:2/3.3;border-radius:10px;background:var(--bone);color:var(--card-ink);box-shadow:0 6px 0 #0c0618;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px;text-align:center;animation:deal .45s ease-out both}
+.cd::before{content:"";position:absolute;inset:4px;border:1px solid #d9b45a;border-radius:7px;pointer-events:none}
+.cd .n{font:700 13px "Noto Serif SC",serif;color:#8a6a1c}
 .cd .nm{font:900 clamp(15px,2.4vw,19px)/1.15 "Noto Serif SC",serif}
 .cd svg{width:56%;height:auto;stroke:var(--card-ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cd.rev .inner{transform:rotate(180deg)}
 .cd .inner{display:contents}
-.cd.rev{box-shadow:0 6px 0 #1a080d,inset 0 0 0 2px var(--red)}
+.cd.rev{box-shadow:0 6px 0 #0c0618,inset 0 0 0 2px var(--coral)}
 .cd .pc{position:absolute;top:8px;right:9px;font-size:13px;font-weight:700}
-.red{color:#b32a1c}
+.red{color:#c0283c}
 @keyframes deal{from{opacity:0;transform:translateY(-14px) scale(.96)}}
 /* deck to pick from */
 .deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin-top:22px}
-.back{aspect-ratio:2/3.3;min-height:0;padding:0;border-radius:6px;border:1px solid #6e3341;background:repeating-linear-gradient(45deg,#5a1f2d 0 4px,#4a1824 4px 8px);position:relative}
+.back{aspect-ratio:2/3.3;min-height:0;padding:0;border-radius:6px;border:1px solid #5b3f94;background:repeating-linear-gradient(45deg,#3a2266 0 4px,#2e1a54 4px 8px);position:relative}
 .back::after{content:"";position:absolute;inset:30% 25%;border:1.5px solid var(--red);transform:rotate(45deg);border-radius:2px}
 .back:hover{transform:translateY(-4px);border-color:var(--gold)}
 .back.gone{visibility:hidden}
@@ -73,23 +73,23 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);white-space:
 .item .pos{color:var(--gold);font-size:15px}
 .item b{font:700 18px "Noto Serif SC",serif}
 .tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-left:6px;vertical-align:2px}
-.tag.r{border-color:var(--red);color:#ff8a76}
+.tag.r{border-color:var(--coral);color:var(--coral)}
 .kw{color:var(--ink);margin:2px 0 0}
 .pairs{color:var(--mute);font-size:15px}
 .q{font:700 20px "Noto Serif SC",serif;margin:0 0 14px;text-align:center}
 @media(max-width:600px){.item{grid-template-columns:1fr}}
 /* liuyao */
 .coins{display:flex;justify-content:center;gap:14px;min-height:76px;align-items:center}
-.coin{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0c98a,#a8743b 70%,#7a4f22);display:grid;place-items:center;color:#3b230d;font:900 18px "Noto Serif SC",serif;box-shadow:0 4px 0 #1a080d;position:relative;animation:flip .5s ease-out both}
-.coin::after{content:"";position:absolute;width:16px;height:16px;border:2px solid #5c3a16;background:#3a1620;border-radius:2px}
+.coin{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0c98a,#a8743b 70%,#7a4f22);display:grid;place-items:center;color:#3b230d;font:900 18px "Noto Serif SC",serif;box-shadow:0 4px 0 #0c0618;position:relative;animation:flip .5s ease-out both}
+.coin::after{content:"";position:absolute;width:16px;height:16px;border:2px solid #5c3a16;background:#24163f;border-radius:2px}
 .coin span{position:absolute;top:4px;font-size:12px}
 @keyframes flip{from{transform:rotateX(540deg) translateY(-20px);opacity:.2}}
 .gua{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:10px}
 @media(min-width:820px){.gua{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
 .pan{width:100%;border-collapse:collapse;font-size:15px}
 .pan th{color:var(--mute);font-weight:400;font-size:13px;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
-.pan td{padding:8px 6px;border-bottom:1px solid #4a1f2a;white-space:nowrap}
-.pan tr.mv td{background:rgba(143,209,181,.08)}
+.pan td{padding:8px 6px;border-bottom:1px solid #2f2052;white-space:nowrap}
+.pan tr.mv td{background:rgba(201,168,255,.10)}
 .yao{display:flex;gap:10%;width:96px;height:12px}
 .yao i{flex:1;background:var(--bone);border-radius:2px}
 .yao.mv i{background:var(--jade)}
@@ -114,6 +114,45 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);white-space:
 .hrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;background:var(--bg2);border:1px solid var(--line);border-radius:10px}
 .hrow .meta{color:var(--mute);font-size:14px}
 .empty-state{color:var(--mute);text-align:center;padding:40px 0}
+/* bazi */
+input[type=date],input[type=time],input[type=number]{font:16px "Noto Sans SC",sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+.bz{display:grid;gap:20px}
+@media(min-width:960px){.bz{grid-template-columns:320px minmax(0,1fr);align-items:start}}
+.form{display:grid;gap:12px;min-height:0}
+.form label:not(.chk){display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.form input[type=text],.form select{width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{border-radius:99px;padding:0 16px}
+.chip.on{background:var(--gold);border-color:var(--gold);color:#1f1238;font-weight:700}
+.bhead{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:14px}
+.bhead .gn{font-size:28px}
+.ming{display:grid;grid-template-columns:3.6em repeat(var(--n),minmax(0,1fr));text-align:center;font-size:15px}
+.ming>div{padding:7px 4px;border-bottom:1px solid #2f2052}
+.ming .h{color:var(--mute);font-size:13px;text-align:left;display:flex;align-items:center}
+.ming .top{color:var(--mute);font-size:13px}
+.ming .day{background:rgba(246,201,69,.07)}
+.big{font:900 clamp(30px,5.4vw,48px)/1.05 "Noto Serif SC",serif}
+.hg span{display:block;white-space:nowrap}
+.hg small{color:var(--mute);font-size:13px;margin-left:3px}
+.w0{color:var(--e0)}.w1{color:var(--e1)}.w2{color:var(--e2)}.w3{color:var(--e3)}.w4{color:var(--e4)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:18px}
+.br{display:grid;grid-template-columns:1.6em minmax(0,1fr) 6.2em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.trk{height:12px;background:#2f2052;border-radius:6px;overflow:hidden}.trk i{display:block;height:100%;border-radius:6px}
+.br .v{color:var(--mute);font-size:13px;white-space:nowrap;text-align:right}
+.yun{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.yun button{flex:none;width:78px;padding:8px 4px;display:grid;gap:0;text-align:center;border-radius:10px;line-height:1.35}
+.yun button b{font:900 22px "Noto Serif SC",serif}
+.yun button small{font-size:13px;color:var(--mute)}
+.yun button.on{border-color:var(--gold);background:#2e1c52}
+.yun button.now{box-shadow:inset 0 -3px 0 var(--gold)}
+.ln{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px;margin-top:12px}
+.ln div{padding:8px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.5}
+.ln b{font:700 18px "Noto Serif SC",serif;margin-right:6px}
+.ln .now{border-color:var(--gold);background:#2a1a4a}
+.rel{color:var(--coral)}
+.sec{margin-top:22px}
+.sec h3{margin-bottom:6px}
 footer.wrap{color:var(--mute);font-size:13px;padding-top:20px;padding-bottom:40px;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){.cd,.coin{animation:none}.back:hover{transform:none}}
 </style>
@@ -125,7 +164,7 @@ footer.wrap{color:var(--mute);font-size:13px;padding-top:20px;padding-bottom:40p
     <div class="date" id="dateLine"></div>
   </div>
   <nav id="nav">
-    <a href="#today">今日运势</a><a href="#tarot">塔罗</a><a href="#lenormand">雷诺曼</a><a href="#liuyao">六爻</a><a href="#history">记录</a>
+    <a href="#today">今日运势</a><a href="#tarot">塔罗</a><a href="#lenormand">雷诺曼</a><a href="#liuyao">六爻</a><a href="#bazi">八字</a><a href="#history">记录</a>
   </nav>
 </header>
 
@@ -170,14 +209,32 @@ footer.wrap{color:var(--mute);font-size:13px;padding-top:20px;padding-bottom:40p
     <div class="table" id="yTable"></div>
   </section>
 
+  <section class="view" id="v-bazi">
+    <div class="chips" id="bzChips"></div>
+    <div class="bz">
+      <form class="table form" id="bzForm">
+        <h3>出生信息</h3>
+        <label>称呼<input type="text" id="bName" placeholder="例如：我自己"></label>
+        <label>公历生日<input type="date" id="bDate" required></label>
+        <div class="row2"><label>出生时间<input type="time" id="bTime"></label><label>性别<select id="bSex"><option value="0">女</option><option value="1">男</option></select></label></div>
+        <label class="chk"><input type="checkbox" id="bNoTime"> 时辰不详（只排三柱）</label>
+        <label>出生地经度（选填，用于真太阳时）<input type="number" id="bLon" step="0.01" min="-180" max="180" placeholder="北京 116.4 · 上海 121.5 · 成都 104.1"></label>
+        <div class="controls" style="margin:0"><button class="pri" type="submit">保存并排盘</button><button type="button" id="bNew">新建</button><button type="button" id="bDel">删除</button></div>
+        <p class="dim" style="font-size:13px;margin:0">档案只存在这台设备的浏览器里。</p>
+      </form>
+      <div id="bzOut"></div>
+    </div>
+  </section>
+
   <section class="view" id="v-history">
     <div class="controls"><button id="hclear">清空记录</button></div>
     <div class="hist" id="hist"></div>
   </section>
 </main>
 
-<footer class="wrap">仅供娱乐与自我觉察。节气按常年日期近似计算（可能差一天），日柱以公历午夜换日。数据只存在你这台设备的浏览器里。</footer>
+<footer class="wrap">仅供娱乐与自我觉察。节气按精确交节时刻计算（历法库 lunar-javascript），日柱以公历午夜换日，岁数为虚岁。数据只存在你这台设备的浏览器里。</footer>
 
+<script src="lib/lunar.js"></script>
 <script>
 {
 /* ---------- utils ---------- */
@@ -220,7 +277,13 @@ const QIN=(p,e)=>e===p?'兄弟':(e+1)%5===p?'父母':(p+1)%5===e?'子孙':(e+2)%
 
 /* ---------- calendar (干支) ---------- */
 const JIE=[[1,6],[2,4],[3,6],[4,5],[5,6],[6,6],[7,7],[8,8],[9,8],[10,8],[11,7],[12,7]]; // 小寒..大雪 approx
+const HAS=typeof Solar!=='undefined';
+const pz=s=>[GAN.indexOf(s[0]),ZHI.indexOf(s[1])];
 function ganzhi(d){
+  if(HAS){const l=Solar.fromYmdHms(d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),0).getLunar();return{y:pz(l.getYearInGanZhiExact()),m:pz(l.getMonthInGanZhiExact()),d:pz(l.getDayInGanZhi())}}
+  return ganzhiApprox(d);
+}
+function ganzhiApprox(d){
   const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate();
   const md=m*100+day;
   const yy=md<204?y-1:y;
@@ -309,6 +372,110 @@ $('#yall').onclick=()=>{while(yv.length<6)yv.push(toss().v);yDraw();yDone()};
 $('#yreset').onclick=()=>{yv=[];ycoins=null;$('#ygo').disabled=$('#yall').disabled=false;yDraw()};
 yDraw();
 
+/* ---------- bazi ---------- */
+const ZMAIN='癸己甲乙戊丙丁己庚辛戊壬';
+const GE=g=>GAN.indexOf(g)>>1, ZE=z=>ZEL[ZHI.indexOf(z)];
+const ss=(dg,g)=>{const a=GAN.indexOf(dg),b=GAN.indexOf(g),ea=a>>1,eb=b>>1,same=a%2===b%2;
+  const r=eb===ea?0:(eb+1)%5===ea?1:(ea+1)%5===eb?2:(eb+2)%5===ea?3:4;
+  return[['比肩','劫财'],['偏印','正印'],['食神','伤官'],['七杀','正官'],['偏财','正财']][r][same?0:1]};
+const SSK={比肩:'自我、同辈、竞争',劫财:'争夺、冲动、花销',食神:'享受、才华、口福',伤官:'表达、锋芒、口舌',偏财:'机会之财、社交、应酬',正财:'稳定收入、务实、经营',七杀:'压力、挑战、魄力',正官:'规则、责任、名誉',偏印:'灵感、独处、偏门',正印:'贵人、学习、庇护'};
+const pr=(list,a,b)=>list.split(' ').some(x=>x===a+b||x===b+a);
+const zrel=(a,b)=>{const r=[];if((ZHI.indexOf(a)+6)%12===ZHI.indexOf(b))r.push('冲');if(pr('子丑 寅亥 卯戌 辰酉 巳申 午未',a,b))r.push('合');if(pr('申子 子辰 亥卯 卯未 寅午 午戌 巳酉 酉丑',a,b))r.push('半合');if(pr('子卯 寅巳 巳申 申寅 丑戌 戌未 未丑',a,b)||(a===b&&'辰午酉亥'.includes(a)))r.push('刑');if(pr('子未 丑午 寅巳 卯辰 申亥 酉戌',a,b))r.push('害');return r};
+const grel=(a,b)=>pr('甲己 乙庚 丙辛 丁壬 戊癸',a,b)?['合']:pr('甲庚 乙辛 丙壬 丁癸',a,b)?['冲']:[];
+const relTo=(gz,P)=>P.flatMap(p=>[...grel(gz[0],p.gz[0]).map(t=>`${t}${p.lab[0]}干`),...zrel(gz[1],p.gz[1]).map(t=>`${t}${p.lab[0]}支`)]);
+const lsx={get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let profiles=lsx.get('divi.profiles',[]),active=lsx.get('divi.active',null),yunSel=null;
+const SAMPLE={id:'sample',name:'示例档案',date:'1995-08-16',time:'14:20',sex:'0',lon:'',noTime:false};
+const cur=()=>profiles.find(p=>p.id===active)||profiles[0]||SAMPLE;
+function chart(p){
+  const [Y,M,D]=p.date.split('-').map(Number),[h,mi]=(!p.noTime&&p.time?p.time:'12:00').split(':').map(Number);
+  let dt=new Date(Y,M-1,D,h,mi),corr=0;
+  if(!p.noTime&&p.lon!==''&&p.lon!=null&&!isNaN(+p.lon)){corr=Math.round((+p.lon-120)*4);dt=new Date(dt.getTime()+corr*60000)}
+  const l=Solar.fromYmdHms(dt.getFullYear(),dt.getMonth()+1,dt.getDate(),dt.getHours(),dt.getMinutes(),0).getLunar(),e=l.getEightChar();
+  const P=['Year','Month','Day','Time'].map((k,i)=>({lab:['年柱','月柱','日柱','时柱'][i],gz:e['get'+k](),ss:e['get'+k+'ShiShenGan'](),hide:e['get'+k+'HideGan'](),hss:e['get'+k+'ShiShenZhi'](),ny:e['get'+k+'NaYin'](),ds:e['get'+k+'DiShi'](),xk:e['get'+k+'XunKong']()}));
+  if(p.noTime)P.pop();
+  return{p,dt,corr,l,P,dg:P[2].gz[0],yun:e.getYun(+p.sex)};
+}
+function wuxing(C){
+  const w=[0,0,0,0,0],n=[0,0,0,0,0];
+  C.P.forEach(x=>{w[GE(x.gz[0])]+=1;n[GE(x.gz[0])]++;n[ZE(x.gz[1])]++;x.hide.forEach((g,i)=>w[GE(g)]+=[1,.5,.3][i])});
+  return{w,n};
+}
+const SEASON=[4,2,0,0,2,1,1,2,3,3,2,4];
+const wang=(me,s)=>me===s?'旺':(s+1)%5===me?'相':(me+1)%5===s?'休':(me+2)%5===s?'囚':'死';
+function renderBazi(){
+  const p=cur();
+  $('#bzChips').innerHTML=(profiles.length?profiles:[SAMPLE]).map(x=>`<button class="chip${x.id===p.id?' on':''}" data-id="${esc(x.id)}">${esc(x.name||'未命名')}</button>`).join('');
+  $('#bName').value=p.id==='sample'?'':p.name||'';$('#bDate').value=p.date;$('#bTime').value=p.time||'';$('#bSex').value=p.sex;$('#bNoTime').checked=!!p.noTime;$('#bLon').value=p.lon??'';
+  if(!HAS){$('#bzOut').innerHTML='<div class="table">历法库没有加载成功，暂时无法排盘。</div>';return}
+  const C=chart(p),P=C.P,dg=C.dg,me=GE(dg),mz=P[1].gz[1];
+  const th=new Date().getFullYear();
+  const cols=P.map((x,i)=>i===2?' day':'');
+  const cell=(f)=>P.map((x,i)=>`<div class="${cols[i].trim()}">${f(x,i)}</div>`).join('');
+  const ming=`<div class="ming" style="--n:${P.length}">
+    <div class="h"></div>${cell(x=>`<span class="top">${x.lab}</span>`)}
+    <div class="h">主星</div>${cell((x,i)=>i===2?'<b style="color:var(--gold)">日主</b>':x.ss)}
+    <div class="h">天干</div>${cell(x=>`<span class="big w${GE(x.gz[0])}">${x.gz[0]}</span>`)}
+    <div class="h">地支</div>${cell(x=>`<span class="big w${ZE(x.gz[1])}">${x.gz[1]}</span>`)}
+    <div class="h">藏干</div>${cell(x=>`<div class="hg">${x.hide.map((g,j)=>`<span><span class="w${GE(g)}" style="display:inline">${g}</span><small>${x.hss[j]}</small></span>`).join('')}</div>`)}
+    <div class="h">星运</div>${cell(x=>x.ds)}
+    <div class="h">纳音</div>${cell(x=>`<span style="font-size:14px">${x.ny}</span>`)}
+    <div class="h">空亡</div>${cell(x=>`<span class="dim">${x.xk}</span>`)}
+  </div>`;
+  const {w,n}=wuxing(C),tot=w.reduce((a,b)=>a+b,0),mx=Math.max(...w);
+  const bars=[0,1,2,3,4].map(i=>`<div class="br"><span class="w${i} serif" style="font-weight:900">${ELN[i]}</span><span class="trk"><i style="width:${(w[i]/mx*100).toFixed(1)}%;background:var(--e${i})"></i></span><span class="v">${n[i]} 字 · ${Math.round(w[i]/tot*100)}%</span></div>`).join('');
+  const help=[0,1,2,3,4].filter(i=>i===me||(i+1)%5===me).reduce((a,i)=>a+w[i],0)-1;
+  const sea=SEASON[ZHI.indexOf(mz)],st=wang(me,sea);
+  const mon=ZHI.indexOf(mz),tiao='巳午未'.includes(mz)?'夏月火炎土燥，调候多喜水润。':'亥子丑'.includes(mz)?'冬月水寒金冷，调候多喜火暖。':'春秋气候较和，调候不急，先看旺衰格局。';
+  const inner=[];for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){grel(P[i].gz[0],P[j].gz[0]).forEach(t=>inner.push(`${P[i].gz[0]}${P[j].gz[0]}${t}（${P[i].lab[0]}干 · ${P[j].lab[0]}干）`));zrel(P[i].gz[1],P[j].gz[1]).forEach(t=>inner.push(`${P[i].gz[1]}${P[j].gz[1]}${t}（${P[i].lab[0]}支 · ${P[j].lab[0]}支）`))}
+  const Y=C.yun,dys=Y.getDaYun();
+  const nowIdx=dys.findIndex(d=>th>=d.getStartYear()&&th<=d.getEndYear());
+  if(yunSel==null||yunSel>=dys.length)yunSel=nowIdx<0?1:nowIdx;
+  const dyBtns=dys.map((d,i)=>{const gz=d.getGanZhi();return`<button class="${i===yunSel?'on ':''}${i===nowIdx?'now':''}" data-dy="${i}">${gz?`<small>${ss(dg,gz[0])}</small><b><span class="w${GE(gz[0])}">${gz[0]}</span><span class="w${ZE(gz[1])}">${gz[1]}</span></b>`:'<small>起运前</small><b>小运</b>'}<small>${d.getStartAge()}岁 · ${d.getStartYear()}</small></button>`}).join('');
+  const D=dys[yunSel],lns=D.getLiuNian().map(x=>{const gz=x.getGanZhi(),r=relTo(gz,P);return`<div class="${x.getYear()===th?'now':''}"><b>${gz}</b>${x.getYear()} · ${x.getAge()}岁<br><span class="dim">${ss(dg,gz[0])} / ${ss(dg,ZMAIN[ZHI.indexOf(gz[1])])}</span>${r.length?`<br><span class="rel">${r.join(' ')}</span>`:''}</div>`}).join('');
+  const sm=Y.getStartSolar();
+  $('#bzOut').innerHTML=`<div class="table">
+    <div class="bhead"><span class="gn">${esc(p.name||'未命名')}</span><span class="dim">${+p.sex?'乾造（男）':'坤造（女）'} · 公历 ${p.date.replace(/-/g,'.')} ${p.noTime?'时辰不详':esc(p.time||'')}${C.corr?` · 真太阳时 ${String(C.dt.getHours()).padStart(2,'0')}:${String(C.dt.getMinutes()).padStart(2,'0')}（${C.corr>0?'+':''}${C.corr} 分）`:''} · 农历 ${C.l.getYearInChinese()}年${C.l.getMonthInChinese()}月${C.l.getDayInChinese()}${p.noTime?'':' '+C.l.getTimeZhi()+'时'}</span></div>
+    ${p.id==='sample'?'<p class="dim" style="margin:-6px 0 12px;font-size:14px">这是示例档案。在左边填上你的出生信息，保存后就是你自己的命盘。</p>':''}
+    <div class="scroll">${ming}</div>
+    <div class="two">
+      <div class="box"><h3>五行分布</h3><p class="dim" style="margin:2px 0 6px;font-size:13px">字数为天干与地支本气；比例含藏干加权（本气 1、中气 0.5、余气 0.3）</p>${bars}</div>
+      <div class="box"><h3>日主 <span class="w${me}">${dg}${ELN[me]}</span></h3>
+        <p style="margin:6px 0">生于 ${mz} 月，${ELN[sea]}当令，日主${'旺相'.includes(st)?'得令':'失令'}（${st}）。</p>
+        <p style="margin:6px 0">同党（比劫、印）约 ${help.toFixed(1)}，异党约 ${(tot-1-help).toFixed(1)}，粗看${help>(tot-1-help)*1.15?'偏强':help<(tot-1-help)*.85?'偏弱':'接近中和'}。</p>
+        <p style="margin:6px 0">${tiao}</p>
+        <p class="dim" style="margin:6px 0 0;font-size:13px">旺衰只按字数粗算，真正的强弱、格局与喜用还要结合通根、透干与组合细看。</p></div>
+    </div>
+    <div class="sec"><h3>原局关系</h3><p class="${inner.length?'':'dim'}" style="margin:4px 0">${inner.length?inner.join('　'):'四柱之间没有明显的冲合刑害。'}</p></div>
+    <div class="sec"><h3>大运</h3><p class="dim" style="margin:4px 0 8px;font-size:15px">${Y.isForward()?'顺':'逆'}排 · 出生后 ${Y.getStartYear()} 年 ${Y.getStartMonth()} 个月 ${Y.getStartDay()} 天起运，${sm.getYear()} 年 ${sm.getMonth()} 月 ${sm.getDay()} 日交运${p.noTime?'（时辰不详，按正午估算）':''}</p>
+      <div class="yun" id="yunRow">${dyBtns}</div>
+      <h3 style="margin-top:14px">${D.getGanZhi()?D.getGanZhi()+' 运':'起运前'}的流年 <span class="dim" style="font-size:14px;font-weight:400">天干十神 / 地支十神 · 与原局的关系</span></h3>
+      <div class="ln">${lns}</div></div>
+  </div>`;
+}
+$('#bzChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;active=b.dataset.id;lsx.set('divi.active',active);yunSel=null;renderBazi()};
+$('#bzOut').onclick=e=>{const b=e.target.closest('[data-dy]');if(!b)return;yunSel=+b.dataset.dy;const x=window.scrollY;renderBazi();window.scrollTo(0,x)};
+$('#bzForm').onsubmit=e=>{e.preventDefault();if(!$('#bDate').value)return;
+  const c=cur(),isNew=c.id==='sample'||$('#bzForm').dataset.fresh;
+  const rec={id:isNew?'p'+Date.now():c.id,name:$('#bName').value.trim()||'我',date:$('#bDate').value,time:$('#bTime').value,sex:$('#bSex').value,noTime:$('#bNoTime').checked,lon:$('#bLon').value};
+  profiles=isNew?[...profiles,rec]:profiles.map(x=>x.id===rec.id?rec:x);active=rec.id;delete $('#bzForm').dataset.fresh;
+  lsx.set('divi.profiles',profiles);lsx.set('divi.active',active);yunSel=null;renderBazi();today()};
+$('#bNew').onclick=()=>{$('#bzForm').dataset.fresh=1;$('#bName').value='';$('#bTime').value='';$('#bLon').value='';$('#bNoTime').checked=false;$('#bName').focus()};
+$('#bDel').onclick=e=>{const c=cur(),b=e.currentTarget;if(c.id==='sample')return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='确认删除';return}
+  delete b.dataset.ok;b.textContent='删除';profiles=profiles.filter(x=>x.id!==c.id);active=profiles[0]?.id||null;lsx.set('divi.profiles',profiles);lsx.set('divi.active',active);yunSel=null;renderBazi();today()};
+function baziToday(d){
+  if(!HAS)return'';
+  if(!profiles.length)return`<div class="table"><h3>今日与你的命盘</h3><p class="kw" style="margin-top:8px">先建立生辰档案，这里会显示今天的流日、流月、流年和你的八字之间的关系。</p><a href="#bazi" style="color:var(--gold);font-size:15px">建立生辰档案 →</a></div>`;
+  const C=chart(cur()),dg=C.dg,g=ganzhi(d),gs=[['流年',gzs(g.y)],['流月',gzs(g.m)],['流日',gzs(g.d)]];
+  const th=d.getFullYear(),dy=C.yun.getDaYun().find(x=>th>=x.getStartYear()&&th<=x.getEndYear());
+  const dss=ss(dg,gzs(g.d)[0]),rel=relTo(gzs(g.d),C.P);
+  return`<div class="table" style="grid-column:1/-1"><h3>今日与你的命盘 <span class="dim" style="font-size:14px;font-weight:400">${esc(C.p.name)} · 日主 ${dg}</span></h3>
+   <div class="ln" style="grid-template-columns:repeat(3,minmax(0,1fr));max-width:560px">${gs.map(([k,v])=>`<div><span class="dim">${k}</span><br><b class="w${GE(v[0])}" style="margin:0">${v[0]}</b><b class="w${ZE(v[1])}" style="margin:0">${v[1]}</b><br><span class="dim">${ss(dg,v[0])}</span></div>`).join('')}</div>
+   <p class="kw" style="margin-top:10px">今日天干为你的<b class="serif" style="color:var(--gold)">${dss}</b>：${SSK[dss]}。</p>
+   <p style="margin:4px 0 0">${rel.length?`<span class="rel">日柱 ${gzs(g.d)} 与原局：${rel.join('、')}</span>`:'<span class="dim">今日日柱与原局没有明显的冲合刑害。</span>'}</p>
+   ${dy&&dy.getGanZhi()?`<p class="dim" style="margin:4px 0 0;font-size:14px">当前大运 ${dy.getGanZhi()}（${dy.getStartYear()}–${dy.getEndYear()}）</p>`:''}</div>`;
+}
+
 /* ---------- today ---------- */
 function today(){
   const d=new Date(),g=ganzhi(d),seed=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
@@ -321,7 +488,7 @@ function today(){
   $('#todayBox').innerHTML=`
   <div class="table tcard"><div class="slot">${tCard(c,tr)}</div><div><h3>今日塔罗</h3><p style="margin:4px 0"><b class="serif">${c.nm}</b><span class="tag${tr?' r':''}">${tr?'逆位':'正位'}</span></p><p class="kw">${tr?c.rv:c.up}</p></div></div>
   <div class="table tcard"><div class="slot">${lCard(l)}</div><div><h3>今日雷诺曼</h3><p style="margin:4px 0"><b class="serif">${LEN[l][0]}</b><span class="tag">${LEN[l][1]}</span></p><p class="kw">${LEN[l][2]}</p></div></div>
-  <div class="table tcard"><div class="mini">${P.rows.map(x=>yaoHTML(x.b,x.mv)).join('')}</div><div><h3>今日一卦</h3><p style="margin:4px 0"><b class="serif">${P.ben.g[1]}</b>${P.bg?` <span class="dim">之</span> <b class="serif">${P.bg.g[1]}</b>`:''}</p><p class="kw">${P.ben.g[2]}</p><a href="#liuyao" style="color:var(--jade);font-size:15px">自己起一卦 →</a></div></div>`;
+  <div class="table tcard"><div class="mini">${P.rows.map(x=>yaoHTML(x.b,x.mv)).join('')}</div><div><h3>今日一卦</h3><p style="margin:4px 0"><b class="serif">${P.ben.g[1]}</b>${P.bg?` <span class="dim">之</span> <b class="serif">${P.bg.g[1]}</b>`:''}</p><p class="kw">${P.ben.g[2]}</p><a href="#liuyao" style="color:var(--gold);font-size:15px">自己起一卦 →</a></div></div>`+baziToday(d);
 }
 
 /* ---------- history ---------- */
@@ -344,10 +511,10 @@ function hist(){
 $('#hclear').onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){store.set([]);hist();b.textContent='清空记录';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='再点一次确认清空'}};
 
 /* ---------- routing ---------- */
-const route=()=>{const v=(location.hash.slice(1)||'today');const id=['today','tarot','lenormand','liuyao','history'].includes(v)?v:'today';
+const route=()=>{const v=(location.hash.slice(1)||'today');const id=['today','tarot','lenormand','liuyao','bazi','history'].includes(v)?v:'today';
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+id));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id));
-  if(id==='history')hist();};
+  if(id==='history')hist();if(id==='bazi')renderBazi();};
 window.addEventListener('hashchange',route);
 today();route();
 }
