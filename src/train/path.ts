@@ -52,11 +52,12 @@ export const STAGES: Stage[] = [
     ],
   },
   {
-    id: 'reading', title: '翻后：Outs 和诈唬',
-    why: '会数 Outs 才知道听牌值多少；知道诈唬比例才能下注平衡。',
+    id: 'reading', title: '翻后：Outs、诈唬和牌面',
+    why: '会数 Outs 才知道听牌值多少；知道诈唬比例才能下注平衡；看懂牌面上谁有优势，才知道该不该持续下注。',
     reqs: [
       { kind: 'acc', label: '数 Outs', keys: [P('outs')], n: 30, acc: 0.75 },
       { kind: 'acc', label: '诈唬比例', keys: [P('bluff')], n: 20, acc: 0.85 },
+      { kind: 'acc', label: '牌面优势', keys: [P('board')], n: 30, acc: 0.75 },
     ],
   },
   {

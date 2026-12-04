@@ -97,6 +97,14 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Formula line:** a surface-2 strip with tabular numerals under the verdict, so the arithmetic is visible.
 - **Side column:** per-type accuracy with 专练 links, and a cheat sheet (formulas plus a bet-size → required equity / MDF table).
 
+### Board analyzer (翻后训练 → 牌面分析器)
+- **Mode switch:** a 练习 / 牌面分析器 segmented control at the top of the 翻后训练 page, remembered between visits.
+- **Controls panel:** a matchup select (grouped into single-raised and 3Bet pots), four card slots (three Flop, one Turn), 随机 Flop and 清空 buttons, then the shared card picker.
+- **Side panels:** two equal columns, preflop raiser first. Each shows the position in Fraunces, its role, an 有位置 / 没位置 tag, the range equity as a 34px numeral (accent for the raiser), and the share of two pair or better. A full-width split bar under them shows the equity ratio; the sample count and margin of error sit under that.
+- **Distribution table:** one row per hand class. Tabular numerals with a thin bar; the side that has at least 3 points more gets bold text and an accent bar. On mobile the bars are hidden and only the numbers remain.
+- **Advice panel:** texture tags as small surface-2 chips, the C-bet plan in an accent-tinted strip, reason bullets with accent markers, and a muted caveat that this is a heuristic rather than a solver.
+- **Progressive equity:** the equity refines over animation frames, and the plan appears only after 8,000 samples so it doesn't flicker.
+
 ### Coach
 - **Verdict marks:** a 22px round mark (✓ good on success, ~ ok on muted, ! mistake on error). It never relies on colour alone: each mark has a symbol and an aria label.
 - **Decision rows:** the street label, what you did, then the reason in muted text. The leak name is in error colour, followed by two text links (范围表 / 专练). In the replay the active step's row gets an accent-soft wash, and clicking a title jumps to that step.
@@ -144,6 +152,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the board analyzer (牌面分析器) as a second mode of 翻后训练, and a 牌面优势 question type.
 - 2026-12-04: added a "为什么" block (surface-2 panel with accent bullets) to range answers and the chart's hand panel. Fixed the why-chip in the daily session picking up the coach report's leak-list styles (the modifier classes are now `why-*`).
 - 2026-12-04: raised the type scale by one step (base 15 → 16px, smallest 12 → 13px) after feedback that text was hard to read, and raised the 10–11px labels to 12px.
 - 2026-12-04: added the Today tab (daily session, spaced-repetition review deck, heatmap and learning path), and extracted the question cards into shared components.

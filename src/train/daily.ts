@@ -94,5 +94,5 @@ export const saveSession = (s: Session | null) => (s ? localStorage.setItem(SKEY
 export const KEY_NAMES: Record<string, string> = {
   'range:rfi': 'Open 开池', 'range:vsOpen': '面对 Open', 'range:vs3bet': '面对 3Bet',
   'post:showdown': '谁赢', 'post:nuts': '找 Nuts', 'post:outs': '数 Outs', 'post:rule24': '2/4 法则',
-  'post:potodds': 'Pot Odds', 'post:mdf': 'MDF', 'post:bluff': '诈唬比例', 'post:callfold': '跟还是弃',
+  'post:potodds': 'Pot Odds', 'post:mdf': 'MDF', 'post:bluff': '诈唬比例', 'post:callfold': '跟还是弃', 'post:board': '牌面优势',
 };

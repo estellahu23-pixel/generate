@@ -1,12 +1,13 @@
 import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
+import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor } from './board';
 
 /*
  * Postflop fundamentals: multiple-choice questions with exact answers.
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
@@ -17,6 +18,7 @@ export const PTYPES: { type: PType; name: string; group: string; desc: string }[
   { type: 'mdf', name: 'MDF', group: '算数', desc: '面对下注至少要防守多少' },
   { type: 'bluff', name: '诈唬比例', group: '算数', desc: 'River 下注里诈唬能占多少' },
   { type: 'callfold', name: '跟还是弃', group: '实战', desc: '听牌面对下注，用胜率对比赔率' },
+  { type: 'board', name: '牌面优势', group: '实战', desc: '谁有范围优势、坚果优势，C-bet 怎么打' },
 ];
 
 export interface Outcard { card: Card; makes: string }
@@ -324,7 +326,38 @@ function callfold(rng: Rng): PQuestion {
   }
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold };
+function boardQ(rng: Rng): PQuestion {
+  const srp = MATCHUPS.filter((m) => m.kind === 'srp'), bp = MATCHUPS.filter((m) => m.kind === '3bp');
+  const sub = pick(['range', 'nut', 'plan', 'plan'] as const, rng);
+  for (let t = 0; ; t++) {
+    const m = pick(rng() < 0.7 ? srp : bp, rng);
+    const board = shuffle(freshDeck(), rng).slice(0, 3);
+    const a = analyzeBoard(m, board, 10000);
+    const eqAdv = 2 * a.eqPfr - 1, nutAdv = a.pfr.strong - a.caller.strong;
+    // Skip spots too close to a threshold to grade fairly (the equity is a simulation).
+    const nearEq = Math.abs(Math.abs(eqAdv) - EQ_EDGE) < 0.012;
+    const nearNut = Math.abs(Math.abs(nutAdv) - 0.03) < 0.01;
+    const nearPlan = nearEq || Math.abs(nutAdv + 0.03) < 0.01 || Math.abs(nutAdv - 0.04) < 0.01;
+    if (t < 60 && ((sub === 'range' && nearEq) || (sub === 'nut' && nearNut) || (sub === 'plan' && nearPlan))) continue;
+    const P = `${m.pfr.pos}（${m.pfr.role}）`, C = `${m.caller.pos}（${m.caller.role}）`;
+    const pot = m.kind === 'srp' ? '单一加注底池' : '3Bet 底池';
+    const lines = adviceLines(a);
+    const nums = `胜率 ${pct(a.eqPfr)} : ${pct(1 - a.eqPfr)} · 两对以上 ${pct(a.pfr.strong)} : ${pct(a.caller.strong)} · 超对/顶对 ${pct(a.pfr.top)} : ${pct(a.caller.top)}（${m.pfr.pos} : ${m.caller.pos}）`;
+    const base = { type: 'board' as const, board, formula: nums, explain: `牌面：${a.tex.tags.join('、')}。${lines.join('')}` };
+    if (sub === 'range') {
+      const ans = Math.abs(eqAdv) < EQ_EDGE ? 2 : eqAdv > 0 ? 0 : 1;
+      return { ...base, prompt: `${m.title}（${pot}）。这个 Flop 上谁有范围优势（整体胜率高 2% 以上）？`, options: [P, C, '差不多'], answer: ans };
+    }
+    if (sub === 'nut') {
+      const ans = Math.abs(nutAdv) < 0.03 ? 2 : nutAdv > 0 ? 0 : 1;
+      return { ...base, prompt: `${m.title}（${pot}）。这个 Flop 上谁有坚果优势（两对以上的强牌多 3% 以上）？`, options: [P, C, '差不多'], answer: ans };
+    }
+    const plans: Plan[] = ['small', 'big', 'check'];
+    return { ...base, prompt: `${m.title}（${pot}）。${m.pfr.pos} 是翻前加注者，Flop 上他的 C-bet 大体思路是？`, options: plans.map((x) => PLAN_NAMES[x]), answer: plans.indexOf(planFor(a)) };
+  }
+}
+
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);

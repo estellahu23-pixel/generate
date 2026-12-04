@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { emptyPStats, loadPStats, nextPQuestion, PQuestion, PStats, PType, PTYPES, recordP, savePStats } from '../postflop/drills';
 import { recordPost } from '../train/record';
+import BoardLab from './BoardLab';
 import { PostflopQuestionCard } from './questions';
 
 const TYPES_KEY = 'poker.postDrillTypes.v1';
@@ -15,7 +16,21 @@ function loadTypes(): PType[] {
   return PTYPES.map((t) => t.type);
 }
 
+const MODE_KEY = 'poker.postflopMode.v1';
+
 export default function Postflop() {
+  const [mode, setModeState] = useState<'drill' | 'lab'>(() => (localStorage.getItem(MODE_KEY) === 'lab' ? 'lab' : 'drill'));
+  const setMode = (m: 'drill' | 'lab') => { localStorage.setItem(MODE_KEY, m); setModeState(m); };
+  const sw = (
+    <div className="seg-group mode-switch" role="tablist" aria-label="模式">
+      <button role="tab" aria-selected={mode === 'drill'} className={mode === 'drill' ? 'active' : ''} onClick={() => setMode('drill')}>练习</button>
+      <button role="tab" aria-selected={mode === 'lab'} className={mode === 'lab' ? 'active' : ''} onClick={() => setMode('lab')}>牌面分析器</button>
+    </div>
+  );
+  return <>{sw}{mode === 'lab' ? <BoardLab /> : <PostflopDrill />}</>;
+}
+
+function PostflopDrill() {
   const [types, setTypes] = useState<PType[]>(loadTypes);
   const [q, setQ] = useState<PQuestion>(() => nextPQuestion(types));
   const [qn, setQn] = useState(0);
