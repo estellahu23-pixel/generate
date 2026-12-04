@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BOT_PROFILES, BotStyle } from '../ai/bot';
 import { STREET_NAMES } from '../engine/game';
 import {
   BACKUP_EVERY, buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, lastExport, loadHands, updateNote,
 } from '../storage';
 import type { EquityPreset } from './Equity';
+import ManualEntry from './ManualEntry';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
 export default function History({ version, onChange, onOpenEquity }: { version: number; onChange: () => void; onOpenEquity: (p: EquityPreset) => void }) {
@@ -12,11 +13,15 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
   const hands = useMemo(() => loadHands(), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'showdown' | 'noted'>('all');
+  const [source, setSource] = useState<'all' | 'sim' | 'manual'>('all');
+  const [entering, setEntering] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, [openId, entering]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const stats = useMemo(() => heroStats(hands), [hands]);
+  const pool = useMemo(() => (source === 'all' ? hands : hands.filter((h) => (h.source ?? 'sim') === source)), [hands, source]);
+  const stats = useMemo(() => heroStats(pool), [pool]);
   const open = hands.find((h) => h.id === openId);
 
-  const shown = hands
+  const shown = pool
     .filter((h) => {
       const n = h.net[h.heroSeat];
       if (filter === 'won') return n > 0;
@@ -50,6 +55,9 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
     }
   };
 
+  if (entering) {
+    return <ManualEntry onCancel={() => setEntering(false)} onSaved={(id) => { setEntering(false); onChange(); setOpenId(id); }} />;
+  }
   if (open) {
     return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} onOpenEquity={onOpenEquity} />;
   }
@@ -68,6 +76,14 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
           <button className="primary" onClick={doExport}>立即导出备份</button>
         </div>
       )}
+      <div className="history-head">
+        <div className="seg-group" role="tablist" aria-label="来源">
+          {([['all', '全部'], ['sim', '模拟牌桌'], ['manual', '实战录入']] as const).map(([k, name]) => (
+            <button key={k} role="tab" aria-selected={source === k} className={source === k ? 'active' : ''} onClick={() => setSource(k)}>{name}</button>
+          ))}
+        </div>
+        <button className="primary" onClick={() => setEntering(true)}>+ 录入实战手牌</button>
+      </div>
       <div className="stats">
         <Stat label="总手数" value={String(stats.hands)} />
         <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />
@@ -81,7 +97,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
 
       {stats.hands > 0 && (
         <div className="by-pos">
-          {['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((p) => {
+          {[...['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'], ...Object.keys(stats.byPosition).filter((p) => !['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].includes(p))].map((p) => {
             const d = stats.byPosition[p];
             return (
               <div key={p} className="by-pos-cell">
@@ -117,7 +133,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
       </div>
 
       {!shown.length ? (
-        <div className="muted empty-list">还没有手牌记录。去「牌桌」打几手，每手牌都会自动保存到这里。</div>
+        <div className="muted empty-list">{source === 'manual' ? '还没有录入实战手牌。点右上角「+ 录入实战手牌」，把线下打的牌记下来。' : '还没有手牌记录。去「牌桌」打几手，每手牌都会自动保存到这里；线下打的牌可以点「+ 录入实战手牌」。'}</div>
       ) : (
         <table className="hand-list">
           <thead>
@@ -130,7 +146,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
               return (
                 <tr key={h.id} onClick={() => setOpenId(h.id)}>
                   <td className="muted">{new Date(h.time).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
-                  <td>{hero.position}</td>
+                  <td>{hero.position}{h.source === 'manual' && <span className="src-tag">实战</span>}</td>
                   <td><div className="cards-cell">{hero.hole.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td><div className="cards-cell">{h.board.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td className={n > 0 ? 'pos' : n < 0 ? 'neg' : 'muted'}>{fmtSigned(n, h.bb)}</td>
@@ -190,7 +206,7 @@ function Replay({ hand, onBack, onChange, onOpenEquity }: { hand: HandRecord; on
   const equityAt = (): EquityPreset => {
     const live = hand.players.filter((p) => !step.folded[p.seat]);
     const ordered = [hand.players[hand.heroSeat], ...live.filter((p) => p.seat !== hand.heroSeat)];
-    const hidden = ordered.slice(1).filter((p) => !hand.shown[p.seat]).map((p) => p.name);
+    const hidden = ordered.slice(1).filter((p) => !hand.shown[p.seat]).map((p) => p.name || p.position);
     return {
       players: ordered.slice(0, 6).map((p) => ({
         mode: 'cards',
@@ -224,6 +240,7 @@ function Replay({ hand, onBack, onChange, onOpenEquity }: { hand: HandRecord; on
         seats={seats}
         board={hand.board.slice(0, step.boardCount)}
         potText={`Pot ${fmtBB(isEnd ? totalPot : potNow, bb)}`}
+        heroIndex={hand.heroSeat}
         center={
           <div className="replay-step">
             {isEnd ? '结算' : step.action ? `${STREET_NAMES[step.street as keyof typeof STREET_NAMES]}：${hand.players[step.action.seat].name} ${describeAction(step.action, bb)}` : STREET_NAMES[step.street as keyof typeof STREET_NAMES]}

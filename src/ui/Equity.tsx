@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalcError, CalcResult, EquityCalc, marginOfError, PlayerSpec, rangeCombos } from '../engine/calc';
-import { Card, makeCard, RANKS, rankOf, SUIT_SYMBOLS, suitOf } from '../engine/cards';
+import { Card } from '../engine/cards';
+import { CardPicker, CardSlot } from './cardpick';
 import { STARTING_HANDS } from '../engine/equity';
 import { CATEGORY_NAMES } from '../engine/evaluator';
 import { SPOTS } from '../gto/ranges';
@@ -31,20 +32,6 @@ const PRESETS: { group: string; items: { label: string; text: string }[] }[] = [
     ...(s.call.size ? [{ label: `${s.title} · Call`, text: rangeText(s.call) }] : []),
   ]) },
 ];
-
-function CardSlot({ card, active, onClick, label }: { card: Card | null; active: boolean; onClick: () => void; label: string }) {
-  const cls = `slot ${active ? 'active' : ''} ${card === null ? 'empty' : `filled suit-${suitOf(card)}`}`;
-  return (
-    <button className={cls} onClick={onClick} aria-label={card === null ? `${label}：空` : `${label}：${RANKS[rankOf(card)]}${SUIT_SYMBOLS[suitOf(card)]}，再点一次清除`} aria-pressed={active}>
-      {card === null ? <span className="slot-hint">{label}</span> : (
-        <>
-          <span className="rank">{RANKS[rankOf(card)] === 'T' ? '10' : RANKS[rankOf(card)]}</span>
-          <span className="suit">{SUIT_SYMBOLS[suitOf(card)]}</span>
-        </>
-      )}
-    </button>
-  );
-}
 
 export default function Equity({ preset }: { preset: EquityPreset | null }) {
   const [players, setPlayers] = useState<EquityPlayer[]>(() => [emptyPlayer(), { ...emptyPlayer(), mode: 'range' }]);
@@ -253,29 +240,7 @@ export default function Equity({ preset }: { preset: EquityPreset | null }) {
             <h3>选牌</h3>
             <span className="muted">{active ? `正在填：${active.p === 'board' ? `公共牌 ${STREET_SLOTS[active.i]}` : `玩家 ${active.p + 1} 第 ${active.i + 1} 张`}` : '先点上面的空位，再点牌'}</span>
           </div>
-          <div className="card-picker" role="grid" aria-label="选牌">
-            {[0, 1, 2, 3].map((s) => (
-              <div key={s} className="cp-row" role="row">
-                {Array.from({ length: 13 }, (_, k) => {
-                  const card = makeCard(12 - k, s);
-                  const taken = used.has(card);
-                  return (
-                    <button
-                      key={card}
-                      role="gridcell"
-                      className={`cp-card suit-${s}`}
-                      disabled={taken || !active}
-                      onClick={() => place(card)}
-                      aria-label={`${RANKS[12 - k]}${SUIT_SYMBOLS[s]}`}
-                    >
-                      <span className="rank">{RANKS[12 - k] === 'T' ? '10' : RANKS[12 - k]}</span>
-                      <span className="suit">{SUIT_SYMBOLS[s]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          <CardPicker used={used} onPick={place} disabled={!active} />
         </section>
       </div>
 

@@ -75,6 +75,12 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Results:** each player has a Fraunces equity number and a thin bar (cobalt for you, sky for opponents), with Win and Tie in small type.
 - **Status line:** says whether the run is exact or a simulation, with the ± margin.
 
+### Manual hand entry
+- **Two columns:** the setup forms (game, players, board, card picker) sit on the left; on the right are the live table preview, the action entry and save.
+- **Player rows:** the hero's row has an accent-soft wash. The small card slots (38×52) reuse the slot and picker pieces from the equity calculator.
+- **Prompts:** a "需要你操作" step (fill the board, pick the winner) uses the warning-soft surface. The action buttons use the same ranked trio as the play table.
+- **Mobile:** the table preview is hidden, and the action log carries the same information.
+
 ## Motion
 - Timing: 120ms / 200ms, ease-out.
 - New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
@@ -116,6 +122,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added manual hand entry. The table layout now supports 2–9 seats with the hero rotated to the bottom.
 - 2026-12-04: added the equity calculator, and the mobile nav now scrolls sideways instead of wrapping.
 - 2026-12-04: added the range drill (question card, verdict states and the compact chart).
 - 2026-12-04: added the GTO range-chart page and the chart-based preflop hint, plus the range-raise, range-call and range-fold tokens.

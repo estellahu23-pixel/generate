@@ -10,7 +10,7 @@ export interface HandRecord {
   sb: number;
   bb: number;
   button: number;
-  players: { seat: number; name: string; style: BotStyle | 'hero'; position: string; stackStart: number; hole: Card[] }[];
+  players: { seat: number; name: string; style: BotStyle | 'hero' | 'player'; position: string; stackStart: number; hole: Card[] }[];
   board: Card[];
   actions: LoggedAction[];
   net: number[];

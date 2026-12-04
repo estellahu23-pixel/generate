@@ -21,8 +21,8 @@ export function describeAction(a: LoggedAction, bb: number): string {
 
 export function CardView({ card, hidden, small, dim, highlight }: { card?: Card; hidden?: boolean; small?: boolean; dim?: boolean; highlight?: boolean }) {
   const cls = ['card', small && 'small', dim && 'dim', highlight && 'hl'].filter(Boolean).join(' ');
-  if (card === undefined) return <div className={cls + ' empty'} />;
   if (hidden) return <div className={cls + ' back'} />;
+  if (card === undefined) return <div className={cls + ' empty'} />;
   const s = suitOf(card);
   return (
     <div className={`${cls} suit-${s}`}>
@@ -55,7 +55,19 @@ const SEAT_POS = [
   [50, 86], [10, 66], [12, 20], [50, 5], [88, 20], [90, 66],
 ];
 
-export function TableView({ seats, board, potText, center }: { seats: SeatView[]; board: Card[]; potText: string; center?: ReactNode }) {
+/** Seat coordinates (percent) for n seats, hero at the bottom, then clockwise like the 6-max layout. */
+function seatPositions(n: number, heroIndex: number): number[][] {
+  const base = n === 6
+    ? SEAT_POS
+    : Array.from({ length: n }, (_, k) => {
+        const t = Math.PI / 2 + (k * 2 * Math.PI) / n;
+        return [50 + 40 * Math.cos(t), 45.5 + 40.5 * Math.sin(t)];
+      });
+  return Array.from({ length: n }, (_, i) => base[(i - heroIndex + n) % n]);
+}
+
+export function TableView({ seats, board, potText, center, heroIndex = 0 }: { seats: SeatView[]; board: Card[]; potText: string; center?: ReactNode; heroIndex?: number }) {
+  const pos = seatPositions(seats.length, heroIndex);
   const best = new Set(seats.flatMap((s) => (s.winner && s.bestCards ? s.bestCards : [])));
   return (
     <div className="felt-wrap">
@@ -69,7 +81,7 @@ export function TableView({ seats, board, potText, center }: { seats: SeatView[]
         {center && <div className="center-msg">{center}</div>}
       </div>
       {seats.map((s, i) => {
-        const [x, y] = SEAT_POS[i];
+        const [x, y] = pos[i];
         const bx = x + (50 - x) * 0.42, by = y + (47 - y) * 0.45;
         return (
           <div key={i}>
@@ -77,7 +89,7 @@ export function TableView({ seats, board, potText, center }: { seats: SeatView[]
               <div className="seat-cards">
                 {s.cards.length
                   ? s.cards.map((c, k) => <CardView key={k} card={c} hidden={!s.faceUp} small={!s.isHero} highlight={s.winner && best.has(c)} />)
-                  : null}
+                  : !s.folded && [0, 1].map((k) => <CardView key={k} hidden small={!s.isHero} />)}
               </div>
               <div className="seat-info">
                 <div className="seat-name">
