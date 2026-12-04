@@ -173,6 +173,7 @@ main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
 .hand-list tbody tr { cursor: pointer; }
 .hand-list tbody tr:hover { background: var(--panel-2); }
 .cards-cell { display: flex; gap: 3px; }
+.backup-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #3a2f12; border: 1px solid var(--gold); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.9rem; }
 .empty-list { padding: 40px; text-align: center; }
 .replay-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 10px 0 14px; }
 .replay textarea { width: 100%; min-height: 90px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { BOT_PROFILES, BotStyle } from '../ai/bot';
 import { STREET_NAMES } from '../engine/game';
 import {
-  buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, loadHands, updateNote,
+  BACKUP_EVERY, buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, lastExport, loadHands, updateNote,
 } from '../storage';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
@@ -34,7 +34,11 @@ export default function History({ version, onChange }: { version: number; onChan
     a.download = `poker-hands-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    onChange();
   };
+  const exported = lastExport();
+  const unsaved = hands.length - (exported?.count ?? 0);
+  const needBackup = unsaved >= BACKUP_EVERY;
   const doImport = async (f: File) => {
     try {
       const n = importHands(await f.text());
@@ -52,6 +56,17 @@ export default function History({ version, onChange }: { version: number; onChan
   const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
   return (
     <div className="history">
+      {needBackup && (
+        <div className="backup-banner">
+          <span>
+            {exported
+              ? `距上次备份（${new Date(exported.time).toLocaleDateString('zh-CN')}）已新增 ${unsaved} 手牌。`
+              : `你已经有 ${hands.length} 手牌，还没备份过。`}
+            记录只存在这个浏览器里，清除浏览器数据就会丢失。
+          </span>
+          <button className="primary" onClick={doExport}>立即导出备份</button>
+        </div>
+      )}
       <div className="stats">
         <Stat label="总手数" value={String(stats.hands)} />
         <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />

@@ -52,7 +52,21 @@ export function updateNote(id: string, note: string) {
   saveAll(loadHands().map((h) => (h.id === id ? { ...h, note } : h)));
 }
 
+const EXPORT_KEY = 'poker.lastExport.v1';
+
+export function lastExport(): { time: number; count: number } | null {
+  try {
+    return JSON.parse(localStorage.getItem(EXPORT_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+/** Remind after this many hands have been added since the last export. */
+export const BACKUP_EVERY = 50;
+
 export function exportHands(): string {
+  localStorage.setItem(EXPORT_KEY, JSON.stringify({ time: Date.now(), count: loadHands().length }));
   return JSON.stringify({ app: 'poker-trainer', version: 1, hands: loadHands() }, null, 1);
 }
 

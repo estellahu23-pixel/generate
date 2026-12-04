@@ -1,0 +1,3 @@
+# Personal practice app: keep it out of search engines and AI crawlers.
+User-agent: *
+Disallow: /
