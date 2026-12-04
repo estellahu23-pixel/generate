@@ -5,14 +5,15 @@ import Equity, { EquityPreset } from './ui/Equity';
 import Postflop from './ui/Postflop';
 import Ranges, { RangeFocus } from './ui/Ranges';
 import Rules from './ui/Rules';
+import Opponents from './ui/Opponents';
 import Today, { markVisited } from './ui/Today';
 import SyncButton from './ui/Sync';
 import { SYNC_AVAILABLE } from './sync/sync';
 
 declare const __SINGLE_FILE__: boolean;
 
-type Tab = 'today' | 'play' | 'history' | 'ranges' | 'postflop' | 'equity' | 'rules';
-const TABS: Tab[] = ['today', 'play', 'history', 'ranges', 'postflop', 'equity', 'rules'];
+type Tab = 'today' | 'play' | 'history' | 'opponents' | 'ranges' | 'postflop' | 'equity' | 'rules';
+const TABS: Tab[] = ['today', 'play', 'history', 'opponents', 'ranges', 'postflop', 'equity', 'rules'];
 const TAB_KEY = 'poker.tab.v1';
 const loadTab = (): Tab => {
   const t = localStorage.getItem(TAB_KEY) as Tab | null;
@@ -51,6 +52,7 @@ export default function App() {
           <button className={tab === 'today' ? 'active' : ''} onClick={() => setTab('today')}>今日</button>
           <button className={tab === 'play' ? 'active' : ''} onClick={() => setTab('play')}>牌桌</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>手牌记录</button>
+          <button className={tab === 'opponents' ? 'active' : ''} onClick={() => setTab('opponents')}>对手笔记</button>
           <button className={tab === 'ranges' ? 'active' : ''} onClick={() => setTab('ranges')}>GTO 范围</button>
           <button className={tab === 'postflop' ? 'active' : ''} onClick={() => setTab('postflop')}>翻后训练</button>
           <button className={tab === 'equity' ? 'active' : ''} onClick={() => setTab('equity')}>胜率计算</button>
@@ -75,6 +77,7 @@ export default function App() {
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
         {tab === 'today' && <Today onGo={setTab} />}
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
+        {tab === 'opponents' && <Opponents />}
         {tab === 'ranges' && <Ranges focus={focus} />}
         {tab === 'postflop' && <Postflop />}
         {tab === 'equity' && <Equity preset={equityPreset} />}

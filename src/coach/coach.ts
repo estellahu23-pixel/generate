@@ -220,7 +220,7 @@ export interface Report {
   mistakes: number;
   leaks: { tag: LeakTag; count: number; examples: { handId: string; decision: Decision }[]; spotId?: string }[];
   /** Per position / spot family: how often you continued vs how often the chart would, for the same cards. */
-  rates: { title: string; hint: string; rows: RateRow[] }[];
+  rates: { key: string; title: string; hint: string; rows: RateRow[] }[];
 }
 
 const POS_ORDER: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
@@ -279,13 +279,19 @@ export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>):
   return {
     hands: hands.length, graded, good, ok, mistakes, leaks,
     rates: [
-      { title: 'Open 率（前面都弃牌时）', hint: '你实际开池的比例 vs 范围表对你拿到的这些牌的开池比例', rows: sortRows(fam.open) },
-      { title: '面对 Open 继续率', hint: '跟注或 3Bet 的比例', rows: sortRows(fam.defend) },
-      { title: '3Bet 率', hint: '面对 Open 时 3Bet 的比例', rows: sortRows(fam.threeBet) },
-      { title: '被 3Bet 后继续率', hint: '你开池被 3Bet 后，跟注或 4Bet 的比例', rows: sortRows(fam.vs3bet) },
-      { title: 'Iso Raise 率（前面有人 Limp）', hint: '面对 Limp 时加注的比例', rows: sortRows(fam.iso) },
+      { key: 'open', title: 'Open 率（前面都弃牌时）', hint: '你实际开池的比例 vs 范围表对你拿到的这些牌的开池比例', rows: sortRows(fam.open) },
+      { key: 'defend', title: '面对 Open 继续率', hint: '跟注或 3Bet 的比例', rows: sortRows(fam.defend) },
+      { key: 'threeBet', title: '3Bet 率', hint: '面对 Open 时 3Bet 的比例', rows: sortRows(fam.threeBet) },
+      { key: 'vs3bet', title: '被 3Bet 后继续率', hint: '你开池被 3Bet 后，跟注或 4Bet 的比例', rows: sortRows(fam.vs3bet) },
+      { key: 'iso', title: 'Iso Raise 率（前面有人 Limp）', hint: '面对 Limp 时加注的比例', rows: sortRows(fam.iso) },
     ],
   };
+}
+
+/** One family of rates summed over positions (number of spots, actual and chart-expected counts). */
+export function rateTotal(r: Report, key: string): { n: number; actual: number; expected: number } {
+  const rows = r.rates.find((g) => g.key === key)?.rows ?? [];
+  return rows.reduce((t, x) => ({ n: t.n + x.n, actual: t.actual + x.actual, expected: t.expected + x.expected }), { n: 0, actual: 0, expected: 0 });
 }
 
 /** Postflop decisions only (the expensive part), for caching. */

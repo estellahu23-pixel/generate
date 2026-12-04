@@ -1,3 +1,4 @@
+import { KEY_NAMES } from './daily';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildDailyPlan } from './daily';
 import { addDays, byDay, dayKey, LogEntry, recent, streak } from './log';
@@ -100,6 +101,23 @@ describe('learning path', () => {
     expect(s.done).toBe(false);
     expect(s.frac).toBeGreaterThan(0.5);
     expect(s.frac).toBeLessThan(1);
+  });
+
+  it('skips optional stages and reads the coach rates', () => {
+    const p = evaluatePath(empty);
+    const short = p.stages.findIndex((s) => s.stage.id === 'short');
+    expect(p.stages[short].stage.optional).toBe(true);
+    // Everything done except the optional stage: the path is complete.
+    const doneAll = p.stages.map((s) => ({ ...s, done: !s.stage.optional }));
+    expect(doneAll.findIndex((s) => !s.done && !s.stage.optional)).toBe(-1);
+    const tight = evaluatePath({ ...empty, rates: { open: { n: 50, actual: 20, expected: 30 }, defend: { n: 40, actual: 36, expected: 40 } } })
+      .stages.find((s) => s.stage.id === 'tight')!;
+    expect(tight.reqs[0].done).toBe(false); // 67% of the chart: too tight
+    expect(tight.reqs[1].done).toBe(true); // 90%
+  });
+
+  it('every drill key in the path has a name for the daily plan', () => {
+    for (const s of STAGES) for (const r of s.reqs) if (r.kind === 'acc') for (const k of r.keys) expect(KEY_NAMES[k], k).toBeTruthy();
   });
 
   it('has a sane shape', () => {

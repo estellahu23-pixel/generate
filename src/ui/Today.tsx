@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { analyze, buildReport, ctxFromRecord } from '../coach/coach';
+import { analyze, buildReport, ctxFromRecord, rateTotal } from '../coach/coach';
+import { loadNotes } from '../opponents/notes';
 import { SPOT_BY_ID } from '../gto/ranges';
 import { loadHands } from '../storage';
 import { ask, buildDailyPlan, focusPlan, KEY_NAMES, loadSession, newSession, saveSession, Session, Slot } from '../train/daily';
@@ -9,7 +10,7 @@ import { recordPost, recordRange } from '../train/record';
 import { dueItems, INTERVALS, loadReviews } from '../train/srs';
 import { PostflopQuestionCard, RangeQuestionCard } from './questions';
 
-export type GoTab = 'play' | 'history' | 'rules';
+export type GoTab = 'play' | 'history' | 'rules' | 'opponents';
 
 const VISITED_KEY = 'poker.visited.v1';
 export function markVisited(page: string) {
@@ -54,7 +55,13 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
   const hands = useMemo(loadHands, [tick]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const coach = useMemo(() => recentCoach(100), [tick]);
-  const ctx: PathCtx = { log, hands: hands.length, coach, visited: loadVisited() };
+  const report = useMemo(() => buildReport(hands.slice(-300), new Map()), [hands]);
+  const ctx: PathCtx = {
+    log, hands: hands.length, coach, visited: loadVisited(),
+    rates: { open: rateTotal(report, 'open'), defend: rateTotal(report, 'defend') },
+    manual: hands.filter((h) => h.source === 'manual').length,
+    notes: loadNotes().length,
+  };
   const path = evaluatePath(ctx);
   const reviews = useMemo(loadReviews, [tick, session]); // eslint-disable-line react-hooks/exhaustive-deps
   const due = dueItems(reviews);
@@ -62,11 +69,7 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
   const today = dayKey();
   const todayN = days.get(today)?.n ?? 0;
   const st = streak(days, goal);
-  const leak = useMemo(() => {
-    const rep = buildReport(hands.slice(-300), new Map());
-    const l = rep.leaks.find((x) => x.spotId && x.count >= 2);
-    return l?.spotId;
-  }, [hands]);
+  const leak = useMemo(() => report.leaks.find((x) => x.spotId && x.count >= 2)?.spotId, [report]);
 
   const plan = useMemo(
     () => buildDailyPlan({ goal, due, focus: focusKeys(path), leakSpot: leak, pool: unlockedKeys(path) }),
@@ -86,8 +89,9 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
   const boxes = INTERVALS.map((_, b) => reviews.filter((r) => r.box === b).length);
   const goTo = (r: Req) => {
     if (r.kind === 'acc') startFocus(r.label.replace('范围练习：', ''), r.keys);
-    else if (r.kind === 'hands') onGo('play');
-    else if (r.kind === 'coach') onGo('play');
+    else if (r.kind === 'hands' || r.kind === 'coach' || r.kind === 'rate') onGo('play');
+    else if (r.kind === 'manual') onGo('history');
+    else if (r.kind === 'notes') onGo('opponents');
     else onGo('rules');
   };
 
@@ -157,13 +161,14 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
         <ol className="stages">
           {path.stages.map((s, i) => {
             const state = s.done ? 'done' : i === path.current ? 'current' : 'todo';
+            const tag = s.done ? '已完成' : i === path.current ? '进行中' : s.stage.optional ? '可选' : '未开始';
             return (
               <li key={s.stage.id} className={`stage ${state}`}>
                 <div className="stage-num" aria-hidden="true">{s.done ? '✓' : i + 1}</div>
                 <div className="stage-body">
                   <div className="stage-head">
                     <b>{s.stage.title}</b>
-                    <span className={`stage-tag ${state}`}>{s.done ? '已完成' : i === path.current ? '进行中' : '未开始'}</span>
+                    <span className={`stage-tag ${state}`}>{tag}</span>
                   </div>
                   <p className="muted stage-why">{s.stage.why}</p>
                   <ul className="reqs">
@@ -174,7 +179,7 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
                           <span className="req-text muted">{r.text}</span>
                         </div>
                         <div className="meter sm"><div className="meter-fill" style={{ width: `${r.frac * 100}%` }} /></div>
-                        {!r.done && <button className="link" onClick={() => goTo(r.req)}>{r.req.kind === 'acc' ? '去练' : r.req.kind === 'visit' ? '去读' : '去打'}</button>}
+                        {!r.done && <button className="link" onClick={() => goTo(r.req)}>{r.req.kind === 'acc' ? '去练' : r.req.kind === 'visit' ? '去读' : r.req.kind === 'manual' ? '去录入' : r.req.kind === 'notes' ? '去记' : '去打'}</button>}
                       </li>
                     ))}
                   </ul>

@@ -18,6 +18,7 @@ export const SYNC_KEYS = [
   'poker.visited.v1',
   'poker.dailyGoal.v1',
   'poker.settings.v1',
+  'poker.opponents.v1',
 ];
 
 declare const __SINGLE_FILE__: boolean;

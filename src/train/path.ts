@@ -9,9 +9,16 @@ export type Req =
   | { kind: 'acc'; label: string; keys: string[]; n: number; acc: number }
   | { kind: 'hands'; label: string; n: number }
   | { kind: 'coach'; label: string; n: number; acc: number }
-  | { kind: 'visit'; label: string; page: 'rules' };
+  | { kind: 'visit'; label: string; page: 'rules' }
+  /** Actual vs chart rate from the coach report: at least `min` of what the chart plays, over `n` spots. */
+  | { kind: 'rate'; label: string; family: RateFamily; n: number; min: number }
+  | { kind: 'manual'; label: string; n: number }
+  | { kind: 'notes'; label: string; n: number };
 
-export interface Stage { id: string; title: string; why: string; reqs: Req[] }
+export type RateFamily = 'open' | 'defend';
+
+/** An optional stage never becomes "current" and doesn't hold the path back. */
+export interface Stage { id: string; title: string; why: string; reqs: Req[]; optional?: boolean }
 
 const R = (k: string) => `range:${k}`, P = (k: string) => `post:${k}`;
 
@@ -34,9 +41,18 @@ export const STAGES: Stage[] = [
     ],
   },
   {
-    id: 'math', title: '翻后：基础数学',
-    why: 'Pot Odds、MDF 和 2/4 法则是翻牌后所有决定的底子，要做到不用想就能答。',
+    id: 'live', title: '线下：满桌和 Limp',
+    why: '线下现金局大多是 9 人桌，前面常有人 Limp。满桌的前位要更紧；面对 Limp 用 Iso Raise 隔离弱牌，是线下最赚钱的打法之一。',
     reqs: [
+      { kind: 'acc', label: '范围练习：9 人桌 Open', keys: [R('rfi9')], n: 40, acc: 0.85 },
+      { kind: 'acc', label: '范围练习：面对 Limp', keys: [R('iso')], n: 40, acc: 0.8 },
+    ],
+  },
+  {
+    id: 'math', title: '基础数学和胜率直觉',
+    why: 'Pot Odds、MDF 和 2/4 法则是翻牌后所有决定的底子；常见对抗的胜率（对子对高张、被压制的牌）要做到不用算就知道。',
+    reqs: [
+      { kind: 'acc', label: '胜率直觉', keys: [P('equity')], n: 30, acc: 0.8 },
       { kind: 'acc', label: 'Pot Odds', keys: [P('potodds')], n: 20, acc: 0.9 },
       { kind: 'acc', label: '2/4 法则', keys: [P('rule24')], n: 20, acc: 0.9 },
       { kind: 'acc', label: 'MDF', keys: [P('mdf')], n: 20, acc: 0.85 },
@@ -52,20 +68,59 @@ export const STAGES: Stage[] = [
     ],
   },
   {
-    id: 'reading', title: '翻后：Outs、诈唬和牌面',
-    why: '会数 Outs 才知道听牌值多少；知道诈唬比例才能下注平衡；看懂牌面上谁有优势，才知道该不该持续下注。',
+    id: 'bvb', title: '翻前：盲注对抗',
+    why: '前面都弃牌、只剩两个盲注时，范围要比平时宽得多；SB 可以 Limp，BB 面对 Limp 永远不弃牌。',
     reqs: [
-      { kind: 'acc', label: '数 Outs', keys: [P('outs')], n: 30, acc: 0.75 },
-      { kind: 'acc', label: '诈唬比例', keys: [P('bluff')], n: 20, acc: 0.85 },
-      { kind: 'acc', label: '牌面优势', keys: [P('board')], n: 30, acc: 0.75 },
+      { kind: 'acc', label: '范围练习：盲注对抗', keys: [R('bvb')], n: 40, acc: 0.8 },
     ],
   },
   {
-    id: 'live', title: '线下：满桌和 Limp',
-    why: '线下现金局大多是 9 人桌，前面常有人 Limp。满桌的前位要更紧；面对 Limp 用 Iso Raise 隔离弱牌，是线下最赚钱的打法之一。',
+    id: 'flop', title: '翻牌：C-bet 和面对 C-bet',
+    why: '翻牌是翻后第一个决定：加注的人要不要继续下注、下多大；跟注的人面对下注该弃、跟还是加。先看懂牌面上谁有优势，再按自己的牌决定。',
     reqs: [
-      { kind: 'acc', label: '范围练习：9 人桌 Open', keys: [R('rfi9')], n: 40, acc: 0.85 },
-      { kind: 'acc', label: '范围练习：面对 Limp', keys: [R('iso')], n: 40, acc: 0.8 },
+      { kind: 'acc', label: '牌面优势', keys: [P('board')], n: 30, acc: 0.75 },
+      { kind: 'acc', label: '翻牌 C-bet', keys: [P('cbet')], n: 40, acc: 0.75 },
+      { kind: 'acc', label: '面对 C-bet', keys: [P('vscbet')], n: 40, acc: 0.75 },
+    ],
+  },
+  {
+    id: 'river', title: '河牌：价值下注和诈唬',
+    why: '会数 Outs 才知道听牌值多少；河牌要敢用中等牌拿薄价值、对跟注站下大注，诈唬的比例也要有数。',
+    reqs: [
+      { kind: 'acc', label: '数 Outs', keys: [P('outs')], n: 30, acc: 0.75 },
+      { kind: 'acc', label: '河牌下注尺寸', keys: [P('riversize')], n: 40, acc: 0.75 },
+      { kind: 'acc', label: '诈唬比例', keys: [P('bluff')], n: 20, acc: 0.85 },
+    ],
+  },
+  {
+    id: 'short', title: '短筹码：全下或弃牌', optional: true,
+    why: '筹码只剩 20BB 以下时，小加注后被 3Bet 只能弃牌，直接全下更好。不打锦标赛也会遇到短筹码的对手。可选，不影响后面的进度。',
+    reqs: [
+      { kind: 'acc', label: '范围练习：短筹码全下', keys: [R('push')], n: 40, acc: 0.8 },
+      { kind: 'acc', label: '范围练习：面对全下', keys: [R('callpush')], n: 40, acc: 0.8 },
+    ],
+  },
+  {
+    id: 'tight', title: '松紧检查',
+    why: '用你在牌桌上的真实决定检查是不是打得太紧：Open 和面对 Open 继续的比例，要接近范围表对同样的牌应有的比例。',
+    reqs: [
+      { kind: 'rate', label: 'Open 率达到范围表的 90%', family: 'open', n: 40, min: 0.9 },
+      { kind: 'rate', label: '面对 Open 继续率达到范围表的 85%', family: 'defend', n: 30, min: 0.85 },
+    ],
+  },
+  {
+    id: 'review', title: '复盘线下真实牌局',
+    why: '把你们真打过的牌录进来，看教练怎么点评；有问题的决定会自动加进复习卡。这是把练习和真实牌局连起来的一步。',
+    reqs: [
+      { kind: 'manual', label: '录入 20 手线下真实牌局', n: 20 },
+    ],
+  },
+  {
+    id: 'exploit', title: '针对对手调整',
+    why: '线下对手各有毛病：跟注站不弃牌、紧的人只用好牌加注、疯狂玩家乱诈唬。认出来、记下来、针对性地改打法，比背范围表赚得多。',
+    reqs: [
+      { kind: 'acc', label: '对手调整', keys: [P('exploit')], n: 30, acc: 0.8 },
+      { kind: 'notes', label: '给 3 个常见对手记笔记', n: 3 },
     ],
   },
   {
@@ -78,7 +133,14 @@ export const STAGES: Stage[] = [
   },
 ];
 
-export interface PathCtx { log: LogEntry[]; hands: number; coach: { count: number; ok: number }; visited: Set<string> }
+export interface RateSum { n: number; actual: number; expected: number }
+export interface PathCtx {
+  log: LogEntry[]; hands: number; coach: { count: number; ok: number }; visited: Set<string>;
+  /** Preflop rates from the coach report (summed over positions). */
+  rates?: Partial<Record<RateFamily, RateSum>>;
+  manual?: number;
+  notes?: number;
+}
 export interface ReqState { req: Req; done: boolean; frac: number; text: string }
 export interface StageState { stage: Stage; reqs: ReqState[]; done: boolean }
 
@@ -93,6 +155,22 @@ export function reqState(req: Req, c: PathCtx): ReqState {
     case 'hands': {
       const done = c.hands >= req.n;
       return { req, done, frac: Math.min(1, c.hands / req.n), text: `${Math.min(c.hands, req.n)} / ${req.n} 手` };
+    }
+    case 'rate': {
+      const r = c.rates?.[req.family] ?? { n: 0, actual: 0, expected: 0 };
+      const ratio = r.expected ? r.actual / r.expected : 0;
+      const done = r.n >= req.n && ratio >= req.min;
+      const frac = done ? 1 : 0.5 * Math.min(1, r.n / req.n) + 0.5 * Math.min(1, ratio / req.min) * Math.min(1, r.n / req.n);
+      const text = r.n < req.n
+        ? `${r.n} / ${req.n} 次机会${r.n ? `，目前是范围表的 ${pct(ratio)}` : ''}（在牌桌上打出来）`
+        : `你玩了范围表应玩的 ${pct(ratio)}（目标 ${pct(req.min)} 以上）`;
+      return { req, done, frac, text };
+    }
+    case 'manual':
+    case 'notes': {
+      const have = (req.kind === 'manual' ? c.manual : c.notes) ?? 0;
+      const done = have >= req.n;
+      return { req, done, frac: Math.min(1, have / req.n), text: `${Math.min(have, req.n)} / ${req.n}${req.kind === 'manual' ? ' 手' : ' 个对手'}` };
     }
     case 'acc':
     case 'coach': {
@@ -114,7 +192,7 @@ export function evaluatePath(c: PathCtx): { stages: StageState[]; current: numbe
     const reqs = stage.reqs.map((r) => reqState(r, c));
     return { stage, reqs, done: reqs.every((r) => r.done) };
   });
-  const cur = stages.findIndex((s) => !s.done);
+  const cur = stages.findIndex((s) => !s.done && !s.stage.optional);
   return { stages, current: cur < 0 ? stages.length : cur };
 }
 
@@ -125,9 +203,9 @@ export function focusKeys(p: { stages: StageState[]; current: number }): string[
   return s.reqs.filter((r) => !r.done && r.req.kind === 'acc').flatMap((r) => (r.req as { keys: string[] }).keys);
 }
 
-/** Keys from every stage up to and including the current one. */
+/** Keys from every stage up to and including the current one (optional stages only once practised). */
 export function unlockedKeys(p: { stages: StageState[]; current: number }): string[] {
   const out: string[] = [];
-  p.stages.slice(0, p.current + 1).forEach((s) => s.stage.reqs.forEach((r) => { if (r.kind === 'acc') out.push(...r.keys); }));
+  p.stages.slice(0, p.current + 1).filter((s) => !s.stage.optional || s.reqs.some((r) => r.frac > 0)).forEach((s) => s.stage.reqs.forEach((r) => { if (r.kind === 'acc') out.push(...r.keys); }));
   return [...new Set(out)];
 }

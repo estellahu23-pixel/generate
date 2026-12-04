@@ -1,5 +1,7 @@
 import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
+import { equityQuestion, exploitQuestion } from './exploit';
+import { cbetQuestion, vsCbetQuestion } from './flop';
 import { RIVER_POT, riverQuestion, SIZES as RIVER_SIZES, VILLAINS } from './river';
 import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor } from './board';
 
@@ -8,19 +10,23 @@ import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
   { type: 'nuts', name: '找 Nuts', group: '读牌', desc: '这个牌面上可能的最大牌型' },
   { type: 'outs', name: '数 Outs', group: '读牌', desc: '下一张牌有几张能让你反超' },
+  { type: 'equity', name: '胜率直觉', group: '算数', desc: '常见翻前对抗的胜率，比如对子对两张高牌' },
   { type: 'rule24', name: '2/4 法则', group: '算数', desc: '用 Outs 估算胜率' },
   { type: 'potodds', name: 'Pot Odds', group: '算数', desc: '跟注需要多少胜率' },
   { type: 'mdf', name: 'MDF', group: '算数', desc: '面对下注至少要防守多少' },
   { type: 'bluff', name: '诈唬比例', group: '算数', desc: 'River 下注里诈唬能占多少' },
   { type: 'callfold', name: '跟还是弃', group: '实战', desc: '听牌面对下注，用胜率对比赔率' },
   { type: 'board', name: '牌面优势', group: '实战', desc: '谁有范围优势、坚果优势，C-bet 怎么打' },
+  { type: 'cbet', name: '翻牌 C-bet', group: '实战', desc: '你是翻前加注的人：Check、下小注还是大注' },
+  { type: 'vscbet', name: '面对 C-bet', group: '实战', desc: '你是跟注的人：对手下注后弃、跟还是加' },
   { type: 'riversize', name: '河牌下注尺寸', group: '实战', desc: '面对不同对手，River 该 Check 还是下多大' },
+  { type: 'exploit', name: '对手调整', group: '实战', desc: '跟注站、紧的人、疯狂玩家各自怎么打' },
 ];
 
 export interface Outcard { card: Card; makes: string }
@@ -410,7 +416,7 @@ function riverSize(rng: Rng): PQuestion {
   };
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize };
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);
