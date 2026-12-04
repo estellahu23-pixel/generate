@@ -70,8 +70,9 @@ input[type=checkbox]{accent-color:var(--vi);width:18px;height:18px}
 .cd .n{font:700 13px "Noto Serif SC",serif;color:#8d6a12}
 .cd .nm{font:900 clamp(15px,2.4vw,19px)/1.15 "Noto Serif SC",serif}
 .cd svg{width:54%;height:auto;stroke:#5a4fe0;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.cd.rev svg{transform:rotate(180deg)}
-.cd.rev{box-shadow:var(--shadow),inset 0 0 0 2px var(--coral)}
+.cd.rev{flex-direction:column-reverse}
+.cd.rev>*{transform:rotate(180deg)}
+.cd.rev::after{bottom:auto;top:-1px}
 .cd .pc{position:absolute;top:9px;right:10px;font-size:13px;font-weight:700}
 .red{color:#c0283c}
 @keyframes deal{from{opacity:0;transform:translateY(-12px)}}
