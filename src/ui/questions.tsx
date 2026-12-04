@@ -151,12 +151,13 @@ function CardRow({ label, cards, best }: { label: string; cards: Card[]; best?: 
   );
 }
 
-export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }: {
+export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag, learn }: {
   q: PQuestion;
   onAnswer: (ok: boolean, picked: number) => void;
   onNext: () => void;
   nextLabel?: string;
   extra?: ReactNode;
+  learn?: ReactNode;
   tag?: ReactNode;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -180,7 +181,7 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
     <section className="panel drill-card">
       <div className="drill-meta">
         <span className="drill-tag">{tag}{meta.group} · {meta.name}</span>
-        <span className="muted">{meta.desc}</span>
+        <span className="muted">{meta.desc}{learn && <> · {learn}</>}</span>
       </div>
       <p className="drill-situation">{q.prompt}</p>
 

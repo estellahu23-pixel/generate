@@ -36,6 +36,12 @@ export default function App() {
     setEquityPreset(p);
     setTab('equity');
   }, []);
+  const [rulesAt, setRulesAt] = useState<{ id: string; n: number } | null>(null);
+  const openGuide = useCallback((id: string) => {
+    setRulesAt((a) => ({ id, n: (a?.n ?? 0) + 1 }));
+    setTab('rules');
+  }, []);
+  const openPostflop = useCallback(() => setTab('postflop'), []);
   const openRange = useCallback((f: RangeFocus) => {
     setFocus({ ...f });
     setTab('ranges');
@@ -79,9 +85,9 @@ export default function App() {
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
         {tab === 'opponents' && <Opponents />}
         {tab === 'ranges' && <Ranges focus={focus} />}
-        {tab === 'postflop' && <Postflop />}
+        {tab === 'postflop' && <Postflop onLearn={openGuide} />}
         {tab === 'equity' && <Equity preset={equityPreset} />}
-        {tab === 'rules' && <Rules />}
+        {tab === 'rules' && <Rules at={rulesAt} onPractice={openPostflop} />}
       </main>
     </div>
   );

@@ -1,5 +1,9 @@
+import { useEffect } from 'react';
 import { parseCards } from '../engine/cards';
+import { GLOSSARY, GUIDE, GuideBlock, GuideChapter } from '../learn/postflop-guide';
+import { PTYPES } from '../postflop/drills';
 import { CardView } from './common';
+import { focusPostflop } from './Postflop';
 
 const RANKINGS: [string, string, string][] = [
   ['皇家同花顺 Royal Flush', 'As Ks Qs Js Ts', '同一花色的 A-K-Q-J-10，最大的牌型'],
@@ -30,10 +34,33 @@ const TERMS: [string, string][] = [
   ['TAG / LAG / Nit / Station / Fish', '紧凶 / 松凶 / 紧弱 / 跟注站 / 新手，是常见的对手类型，也是牌桌上 AI 的风格标签。'],
 ];
 
-export default function Rules() {
+const BASICS: [string, string][] = [['r-rank', '牌型大小'], ['r-flow', '一手牌的流程'], ['r-terms', '常用术语'], ['r-tips', '新手建议']];
+
+export default function Rules({ at, onPractice }: { at: { id: string; n: number } | null; onPractice: () => void }) {
+  useEffect(() => {
+    if (!at) return;
+    // After the app's own scroll-to-top for the tab change.
+    const t = setTimeout(() => document.getElementById(at.id)?.scrollIntoView({ block: 'start' }), 0);
+    return () => clearTimeout(t);
+  }, [at?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="rules">
-      <section className="panel">
+      <nav className="panel rules-nav" aria-label="目录">
+        <div className="rules-nav-group">
+          <span className="picker-label">基础</span>
+          <div className="rules-nav-links">{BASICS.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</div>
+        </div>
+        <div className="rules-nav-group">
+          <span className="picker-label">翻后基础</span>
+          <ol className="rules-nav-links">
+            {GUIDE.map((c) => <li key={c.id}><a href={`#${c.id}`}>{c.title}</a></li>)}
+            <li className="plain"><a href="#g-words">翻后术语</a></li>
+          </ol>
+        </div>
+      </nav>
+
+      <section className="panel" id="r-rank">
         <h2>牌型大小（从大到小）</h2>
         <div className="rank-list">
           {RANKINGS.map(([name, cards, desc], i) => (
@@ -50,7 +77,7 @@ export default function Rules() {
         </p>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="r-flow">
         <h2>一手牌的流程</h2>
         <ol>
           <li><b>下盲注 Post Blinds</b>：庄位（BTN）左边两位分别下小盲（0.5BB）和大盲（1BB）。</li>
@@ -65,7 +92,7 @@ export default function Rules() {
         </p>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="r-terms">
         <h2>常用术语</h2>
         <dl className="terms">
           {TERMS.map(([t, d]) => (
@@ -74,7 +101,7 @@ export default function Rules() {
         </dl>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="r-tips">
         <h2>新手建议</h2>
         <ul>
           <li>位置越靠前，玩的牌越少。UTG 只玩约 15% 的手牌，BTN 可以玩到 40% 以上。</li>
@@ -84,6 +111,81 @@ export default function Rules() {
           <li>每打一段时间去「手牌记录」看 VPIP / PFR 和各位置盈亏，找自己的漏洞。</li>
         </ul>
       </section>
+
+      <section className="panel guide-intro">
+        <h2>翻后基础</h2>
+        <p>
+          这一部分按「翻后训练」的题目顺序写：先学读牌，再学算数，然后是范围、翻牌、转牌、河牌。每章后面都有按钮，可以直接去练这一章的题。
+          建议一次读一章、练一章，不用一口气读完。
+        </p>
+      </section>
+
+      {GUIDE.map((c, i) => <Chapter key={c.id} c={c} no={i + 1} onPractice={onPractice} />)}
+
+      <section className="panel" id="g-words">
+        <h2>翻后术语</h2>
+        <dl className="terms">
+          {GLOSSARY.map(([t, d]) => (
+            <div key={t}><dt>{t}</dt><dd>{d}</dd></div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+function Chapter({ c, no, onPractice }: { c: GuideChapter; no: number; onPractice: () => void }) {
+  const go = (types: GuideChapter['types']) => { focusPostflop(types); onPractice(); };
+  return (
+    <section className="panel guide-ch" id={c.id}>
+      <div className="guide-head">
+        <span className="guide-no">{no}</span>
+        <h2>{c.title}</h2>
+      </div>
+      <p className="guide-lead">{c.lead}</p>
+      {c.blocks.map((b) => <Block key={b.h} b={b} />)}
+      {c.types.length > 0 && (
+        <div className="guide-practice">
+          <span className="picker-label">练这一章</span>
+          <div className="chips">
+            {c.types.map((t) => (
+              <button key={t} className="chip" onClick={() => go([t])}>{PTYPES.find((x) => x.type === t)?.name}</button>
+            ))}
+            {c.types.length > 1 && <button className="link" onClick={() => go(c.types)}>全部一起练</button>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Block({ b }: { b: GuideBlock }) {
+  return (
+    <div className="guide-block">
+      <h4>{b.h}</h4>
+      {b.p?.map((x) => <p key={x}>{x}</p>)}
+      {b.list && <ul>{b.list.map((x) => <li key={x}>{x}</li>)}</ul>}
+      {b.table && (
+        <div className="guide-table-wrap">
+          <table className="guide-table">
+            <thead><tr>{b.table.head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{b.table.rows.map((r) => <tr key={r.join()}>{r.map((x, i) => <td key={i}>{x}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {b.after?.map((x) => <p key={x}>{x}</p>)}
+      {b.example && (
+        <div className="guide-ex">
+          <span className="guide-ex-label">例子</span>
+          {(b.example.hero || b.example.board) && (
+            <div className="guide-ex-cards">
+              {b.example.hero && <span className="guide-ex-row"><em>你</em>{parseCards(b.example.hero).map((x) => <CardView key={x} card={x} small />)}</span>}
+              {b.example.board && <span className="guide-ex-row"><em>公共牌</em>{parseCards(b.example.board).map((x) => <CardView key={x} card={x} small />)}</span>}
+            </div>
+          )}
+          <p>{b.example.text}</p>
+        </div>
+      )}
     </div>
   );
 }

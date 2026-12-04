@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { emptyPStats, loadPStats, nextPQuestion, PQuestion, PStats, PType, PTYPES, recordP, savePStats } from '../postflop/drills';
+import { chapterFor } from '../learn/postflop-guide';
 import { recordPost } from '../train/record';
 import BoardLab from './BoardLab';
 import { PostflopQuestionCard } from './questions';
@@ -18,7 +19,13 @@ function loadTypes(): PType[] {
 
 const MODE_KEY = 'poker.postflopMode.v1';
 
-export default function Postflop() {
+/** Open the drill on the next visit with only these question types selected. */
+export function focusPostflop(types: PType[]) {
+  localStorage.setItem(TYPES_KEY, JSON.stringify(types));
+  localStorage.setItem(MODE_KEY, 'drill');
+}
+
+export default function Postflop({ onLearn }: { onLearn: (id: string) => void }) {
   const [mode, setModeState] = useState<'drill' | 'lab'>(() => (localStorage.getItem(MODE_KEY) === 'lab' ? 'lab' : 'drill'));
   const setMode = (m: 'drill' | 'lab') => { localStorage.setItem(MODE_KEY, m); setModeState(m); };
   const sw = (
@@ -27,10 +34,10 @@ export default function Postflop() {
       <button role="tab" aria-selected={mode === 'lab'} className={mode === 'lab' ? 'active' : ''} onClick={() => setMode('lab')}>牌面分析器</button>
     </div>
   );
-  return <>{sw}{mode === 'lab' ? <BoardLab /> : <PostflopDrill />}</>;
+  return <>{sw}{mode === 'lab' ? <BoardLab /> : <PostflopDrill onLearn={onLearn} />}</>;
 }
 
-function PostflopDrill() {
+function PostflopDrill({ onLearn }: { onLearn: (id: string) => void }) {
   const [types, setTypes] = useState<PType[]>(loadTypes);
   const [q, setQ] = useState<PQuestion>(() => nextPQuestion(types));
   const [qn, setQn] = useState(0);
@@ -53,6 +60,7 @@ function PostflopDrill() {
   const toggle = (t: PType) => setTypes((ts) => (ts.includes(t) ? (ts.length > 1 ? ts.filter((x) => x !== t) : ts) : [...ts, t]));
   const only = (t: PType) => setTypes([t]);
   const meta = PTYPES.find((t) => t.type === q.type)!;
+  const ch = chapterFor(q.type);
   const reset = () => {
     if (!confirm('清空翻后训练的记录？')) return;
     const e = emptyPStats(); savePStats(e); setStats(e); setSession({ n: 0, ok: 0, streak: 0 });
@@ -80,7 +88,11 @@ function PostflopDrill() {
           q={q}
           onAnswer={onAnswer}
           onNext={next}
-          extra={types.length > 1 && <button className="link" onClick={() => only(q.type)}>只练「{meta.name}」</button>}
+          learn={ch && <button className="link learn-link" onClick={() => onLearn(ch.id)}>看不懂？先看讲解</button>}
+          extra={<>
+            {types.length > 1 && <button className="link" onClick={() => only(q.type)}>只练「{meta.name}」</button>}
+            {ch && <button className="link" onClick={() => onLearn(ch.id)}>讲解：{ch.title}</button>}
+          </>}
         />
 
         <aside className="drill-side">
