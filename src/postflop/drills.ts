@@ -1,0 +1,352 @@
+import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
+import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
+
+/*
+ * Postflop fundamentals: multiple-choice questions with exact answers.
+ * Card questions are worked out with the hand evaluator; maths questions from the formulas.
+ */
+
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold';
+
+export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
+  { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
+  { type: 'nuts', name: '找 Nuts', group: '读牌', desc: '这个牌面上可能的最大牌型' },
+  { type: 'outs', name: '数 Outs', group: '读牌', desc: '下一张牌有几张能让你反超' },
+  { type: 'rule24', name: '2/4 法则', group: '算数', desc: '用 Outs 估算胜率' },
+  { type: 'potodds', name: 'Pot Odds', group: '算数', desc: '跟注需要多少胜率' },
+  { type: 'mdf', name: 'MDF', group: '算数', desc: '面对下注至少要防守多少' },
+  { type: 'bluff', name: '诈唬比例', group: '算数', desc: 'River 下注里诈唬能占多少' },
+  { type: 'callfold', name: '跟还是弃', group: '实战', desc: '听牌面对下注，用胜率对比赔率' },
+];
+
+export interface Outcard { card: Card; makes: string }
+export interface Shown { who: string; hole: Card[]; best: Card[]; name: string }
+
+export interface PQuestion {
+  type: PType;
+  prompt: string;
+  hero?: Card[];
+  villain?: Card[];
+  board?: Card[];
+  /** Pot and bet in BB, when the question has them. */
+  pot?: number;
+  bet?: number;
+  options: string[];
+  answer: number;
+  explain: string;
+  formula?: string;
+  outs?: Outcard[];
+  ties?: Card[];
+  shown?: Shown[];
+}
+
+type Rng = () => number;
+const pick = <T,>(a: T[], rng: Rng): T => a[Math.floor(rng() * a.length)];
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const bb = (x: number) => `${+x.toFixed(1)}BB`;
+
+export const CAT_CN: Record<number, string> = {
+  [HandCategory.HighCard]: 'High Card（高牌）',
+  [HandCategory.OnePair]: 'One Pair（一对）',
+  [HandCategory.TwoPair]: 'Two Pair（两对）',
+  [HandCategory.Trips]: 'Three of a Kind（三条）',
+  [HandCategory.Straight]: 'Straight（顺子）',
+  [HandCategory.Flush]: 'Flush（同花）',
+  [HandCategory.FullHouse]: 'Full House（葫芦）',
+  [HandCategory.Quads]: 'Four of a Kind（四条）',
+  [HandCategory.StraightFlush]: 'Straight Flush（同花顺）',
+};
+
+/** Shuffle options and return them with the new index of the correct one. */
+function choices(correct: string, wrong: string[], rng: Rng): { options: string[]; answer: number } {
+  const all = [correct, ...wrong.filter((w, i, a) => w !== correct && a.indexOf(w) === i)].slice(0, 4);
+  const options = shuffle(all, rng);
+  return { options, answer: options.indexOf(correct) };
+}
+
+/** Percentage options: the right one plus distractors at least 3 points away from it and each other, sorted. */
+function pctChoices(correct: number, cands: number[], rng: Rng): { options: string[]; answer: number } {
+  const c = Math.round(correct * 100);
+  const picked: number[] = [c];
+  for (const x of cands.map((v) => Math.round(v * 100))) {
+    if (picked.length >= 4) break;
+    if (x > 0 && x < 100 && picked.every((p) => Math.abs(p - x) >= 3)) picked.push(x);
+  }
+  let k = 1;
+  while (picked.length < 4) {
+    const x = c + (rng() < 0.5 ? -1 : 1) * (5 + 4 * k++);
+    if (x > 0 && x < 100 && picked.every((p) => Math.abs(p - x) >= 3)) picked.push(x);
+  }
+  picked.sort((a, b) => a - b);
+  return { options: picked.map((x) => `${x}%`), answer: picked.indexOf(c) };
+}
+
+// ---------------- Card questions ----------------
+
+function showdown(rng: Rng): PQuestion {
+  // Prefer close spots: same category, or both using the board. Those are the ones people misread.
+  let best: { h: Card[]; v: Card[]; b: Card[] } | null = null;
+  for (let t = 0; t < 200; t++) {
+    const d = shuffle(freshDeck(), rng);
+    const h = d.slice(0, 2), v = d.slice(2, 4), b = d.slice(4, 9);
+    const eh = evaluate([...h, ...b]), ev = evaluate([...v, ...b]);
+    best = { h, v, b };
+    if (eh.category === ev.category && eh.category >= HandCategory.OnePair && rng() < 0.9) break;
+    if (eh.score === ev.score && rng() < 0.5) break;
+  }
+  const { h, v, b } = best!;
+  const eh = evaluate([...h, ...b]), ev = evaluate([...v, ...b]);
+  const res = eh.score > ev.score ? '你赢' : eh.score < ev.score ? '对手赢' : '平分';
+  let why: string;
+  if (eh.score === ev.score) why = `两人最好的五张牌一样大（${eh.name}），平分底池。手里多出来的牌不算。`;
+  else if (eh.category !== ev.category) {
+    const [w, l] = eh.score > ev.score ? [eh, ev] : [ev, eh];
+    why = `${CAT_CN[w.category]} 大于 ${CAT_CN[l.category]}。`;
+  } else {
+    // The score packs the five deciding ranks (most important first) in its last five hex digits.
+    const rk = (sc: number) => [4, 3, 2, 1, 0].map((i) => Math.floor(sc / 16 ** i) % 16);
+    const a = rk(eh.score), b2 = rk(ev.score);
+    const k = a.findIndex((x, i) => x !== b2[i]);
+    const r = (x: number) => (RANKS[x] === 'T' ? '10' : RANKS[x]);
+    const lead = k === 0 ? '先比牌型的主体（对子、三条的大小，或顺子、同花的最大张）' : `前 ${k} 项一样（按「对子/三条 → 第二对 → 踢脚」的顺序比），比到第 ${k + 1} 项`;
+    why = `都是 ${CAT_CN[eh.category]}。${lead}：你是 ${r(a[k])}，对手是 ${r(b2[k])}，${a[k] > b2[k] ? '你' : '对手'}赢。只比最好的五张，第六、七张不算。`;
+  }
+  return {
+    type: 'showdown',
+    prompt: 'River 摊牌，谁赢？',
+    hero: h, villain: v, board: b,
+    ...fixOrder(res),
+    explain: why,
+    shown: [
+      { who: '你', hole: h, best: eh.best, name: eh.name },
+      { who: '对手', hole: v, best: ev.best, name: ev.name },
+    ],
+  };
+}
+function fixOrder(res: string) {
+  const options = ['你赢', '对手赢', '平分'];
+  return { options, answer: options.indexOf(res) };
+}
+
+/** Best possible hand on a board, and the hole-card ranks that make it. */
+export function nutsOf(board: Card[]): { category: HandCategory; score: number; examples: [Card, Card][] } {
+  const used = new Set(board);
+  const free: Card[] = [];
+  for (let c = 0; c < 52; c++) if (!used.has(c)) free.push(c);
+  let top = -1, cat = HandCategory.HighCard;
+  let ex: [Card, Card][] = [];
+  for (let i = 0; i < free.length; i++) {
+    for (let j = i + 1; j < free.length; j++) {
+      const e = evaluate([free[i], free[j], ...board]);
+      if (e.score > top) { top = e.score; cat = e.category; ex = [[free[i], free[j]]]; }
+      else if (e.score === top) ex.push([free[i], free[j]]);
+    }
+  }
+  return { category: cat, score: top, examples: ex };
+}
+
+function nuts(rng: Rng): PQuestion {
+  const n = pick([3, 4, 5, 5], rng);
+  const board = shuffle(freshDeck(), rng).slice(0, n);
+  const nu = nutsOf(board);
+  const near = [nu.category + 1, nu.category - 1, nu.category - 2, nu.category + 2, nu.category - 3]
+    .filter((c) => c >= HandCategory.Trips && c <= HandCategory.StraightFlush && c !== nu.category);
+  const street = n === 3 ? 'Flop' : n === 4 ? 'Turn' : 'River';
+  const ex = nu.examples.slice(0, 3);
+  return {
+    type: 'nuts',
+    prompt: `${street} 牌面如下。现在可能的最大牌（Nuts）是什么牌型？`,
+    board,
+    ...choices(CAT_CN[nu.category], near.map((c) => CAT_CN[c]), rng),
+    explain: `最大牌是 ${CAT_CN[nu.category]}，比如手里拿 ${ex.map(([a, b]) => cardsText([a, b])).join('、')}${nu.examples.length > 3 ? ` 等（共 ${nu.examples.length} 种组合）` : ''}。`
+      + nutsTip(board, nu.category),
+  };
+}
+function nutsTip(board: Card[], cat: HandCategory): string {
+  const ranks = board.map(rankOf);
+  const paired = new Set(ranks).size < ranks.length;
+  const suits = [0, 1, 2, 3].map((s) => board.filter((c) => suitOf(c) === s).length);
+  const tips: string[] = [];
+  if (paired) tips.push('牌面有对子，就可能有 Full House 或四条');
+  if (Math.max(...suits) >= 3) tips.push('同一花色有 3 张以上，就可能有同花');
+  if (!paired && Math.max(...suits) < 3 && cat <= HandCategory.Straight) tips.push('没有对子、也没有 3 张同花时，最大的一般是顺子或三条');
+  return tips.length ? `看牌面的顺序：${tips.join('；')}。` : '';
+}
+
+const cardText = (c: Card) => `${RANKS[rankOf(c)]}${['♠', '♥', '♦', '♣'][suitOf(c)]}`;
+export const cardsText = (cs: Card[]) => cs.map(cardText).join('');
+
+/** Next-card outs for the hero against a known villain hand. */
+export function countOuts(hero: Card[], villain: Card[], board: Card[]): { outs: Outcard[]; ties: Card[] } {
+  const used = new Set([...hero, ...villain, ...board]);
+  const outs: Outcard[] = [], ties: Card[] = [];
+  for (let c = 0; c < 52; c++) {
+    if (used.has(c)) continue;
+    const eh = evaluate([...hero, ...board, c]), ev = evaluate([...villain, ...board, c]);
+    if (eh.score > ev.score) outs.push({ card: c, makes: CATEGORY_NAMES[eh.category] });
+    else if (eh.score === ev.score) ties.push(c);
+  }
+  return { outs, ties };
+}
+
+function outsQ(rng: Rng): PQuestion {
+  for (let t = 0; ; t++) {
+    const d = shuffle(freshDeck(), rng);
+    const n = rng() < 0.6 ? 3 : 4;
+    const h = d.slice(0, 2), v = d.slice(2, 4), b = d.slice(4, 4 + n);
+    const eh = evaluate([...h, ...b]), ev = evaluate([...v, ...b]);
+    if (eh.score >= ev.score) continue;
+    const { outs, ties } = countOuts(h, v, b);
+    // Interesting range: real draws, not a single runner-runner card or a lost cause.
+    if (outs.length < 4 || outs.length > 18) { if (t < 500) continue; }
+    const N = outs.length;
+    const wrong = [N - 2, N + 2, N - 3, N + 3, N - 1, N + 1, N + 4].filter((x) => x >= 0);
+    const groups = new Map<string, number>();
+    for (const o of outs) groups.set(o.makes, (groups.get(o.makes) ?? 0) + 1);
+    const opts = [N, ...shuffle(wrong, rng).slice(0, 3)].sort((a, b) => a - b);
+    return {
+      type: 'outs',
+      prompt: `对手亮出了牌，你现在落后。下一张牌（${n === 3 ? 'Turn' : 'River'}）有几张能让你反超？`,
+      hero: h, villain: v, board: b,
+      options: opts.map(String), answer: opts.indexOf(N),
+      explain: `${N} 张：${[...groups.entries()].map(([k, x]) => `${x} 张成 ${k}`).join('，')}。`
+        + (ties.length ? `另外 ${ties.length} 张会平分，不算 Outs。` : '')
+        + '数 Outs 时要去掉「对你有帮助但同时让对手更大」的牌，比如对手同花更大时你的顺子牌。',
+      outs, ties,
+    };
+  }
+}
+
+// ---------------- Maths questions ----------------
+
+const DRAWS: { name: string; outs: number }[] = [
+  { name: '同花听牌', outs: 9 },
+  { name: '两头顺子听牌（OESD）', outs: 8 },
+  { name: '卡顺听牌（Gutshot）', outs: 4 },
+  { name: '同花 + 两头顺听牌', outs: 15 },
+  { name: '同花 + 卡顺听牌', outs: 12 },
+  { name: '两张高牌（想中一对）', outs: 6 },
+  { name: 'Set（暗三条），想成 Full House 或四条', outs: 7 },
+  { name: '两对，想成 Full House', outs: 4 },
+  { name: '一对，想成两对或三条', outs: 5 },
+  { name: '同花听牌 + 两张高牌', outs: 15 },
+];
+
+export const exactEquity = (outs: number, cardsToCome: 1 | 2) =>
+  cardsToCome === 1 ? outs / 46 : 1 - ((47 - outs) * (46 - outs)) / (47 * 46);
+
+function rule24(rng: Rng): PQuestion {
+  const d = pick(DRAWS, rng);
+  const flop = rng() < 0.55;
+  const rule = Math.min(d.outs * (flop ? 4 : 2), 100) / 100;
+  const exact = exactEquity(d.outs, flop ? 2 : 1);
+  const o = pctChoices(rule, [d.outs * (flop ? 2 : 4) / 100, d.outs * 3 / 100, d.outs / 100, rule + 0.1], rng);
+  return {
+    type: 'rule24',
+    prompt: flop
+      ? `Flop 上你有${d.name}（${d.outs} 个 Outs），对手已经 All-in，你看完 Turn 和 River 两张牌。按 2/4 法则，你的胜率大约是？`
+      : `Turn 上你有${d.name}（${d.outs} 个 Outs），只剩 River 一张牌。按 2/4 法则，你的胜率大约是？`,
+    ...o,
+    formula: flop ? `Outs × 4 = ${d.outs} × 4` : `Outs × 2 = ${d.outs} × 2`,
+    explain: `${flop ? '还有两张牌要发，用 Outs × 4' : '只剩一张牌，用 Outs × 2'}，约 ${pct(rule)}。准确值是 ${(exact * 100).toFixed(1)}%。`
+      + (flop && d.outs > 8 ? ' Outs 超过 8 个时 ×4 会高估，可以用 Outs × 4 − (Outs − 8) 修正。' : '')
+      + (flop ? ' 注意：×4 只适用于确定能看到两张牌（比如已经 All-in）；对手 Turn 还会下注时，只能先按一张牌（×2）算。' : ''),
+  };
+}
+
+const SIZES: [number, string][] = [[0.25, '1/4 Pot'], [0.33, '1/3 Pot'], [0.5, '1/2 Pot'], [0.66, '2/3 Pot'], [0.75, '3/4 Pot'], [1, 'Pot'], [1.5, '1.5 倍 Pot'], [2, '2 倍 Pot']];
+
+function potAndBet(rng: Rng) {
+  const pot = pick([6, 8, 10, 12, 15, 18, 20, 24, 30, 40], rng);
+  const [f, label] = pick(SIZES, rng);
+  const bet = Math.round(pot * f * 2) / 2;
+  return { pot, bet, label };
+}
+
+function potodds(rng: Rng): PQuestion {
+  const { pot, bet, label } = potAndBet(rng);
+  const need = bet / (pot + 2 * bet);
+  return {
+    type: 'potodds',
+    prompt: `底池 ${bb(pot)}，对手下注 ${bb(bet)}（${label}）。你跟注至少需要多少胜率才不亏？`,
+    pot, bet,
+    ...pctChoices(need, [bet / (pot + bet), bet / pot, pot / (pot + 2 * bet), need + 0.1], rng),
+    formula: `跟注额 ÷（底池 + 对手下注 + 跟注额）= ${bet} ÷ (${pot} + ${bet} + ${bet})`,
+    explain: `你要跟 ${bb(bet)}，赢的话拿到 ${bb(pot + 2 * bet)}（原底池、对手的下注和你自己的跟注），所以需要 ${pct(need)} 的胜率。常用的几个：1/3 Pot → 20%，1/2 Pot → 25%，2/3 Pot → 29%，Pot → 33%。`,
+  };
+}
+
+function mdf(rng: Rng): PQuestion {
+  const { pot, bet, label } = potAndBet(rng);
+  const m = pot / (pot + bet);
+  return {
+    type: 'mdf',
+    prompt: `底池 ${bb(pot)}，对手下注 ${bb(bet)}（${label}）。按 MDF，你的范围至少要继续（跟注或加注）多少，对手才不能用任何两张牌诈唬稳赚？`,
+    pot, bet,
+    ...pctChoices(m, [bet / (pot + 2 * bet), 1 - bet / (pot + 2 * bet), bet / (pot + bet), m - 0.1], rng),
+    formula: `底池 ÷（底池 + 下注）= ${pot} ÷ (${pot} + ${bet})`,
+    explain: `对手的诈唬冒 ${bb(bet)} 去赢 ${bb(pot)}，你弃牌超过 ${pct(1 - m)} 他的任何诈唬都赚钱。所以至少要防守 ${pct(m)}。下注越大，需要防守的越少。MDF 是理论下限，实战中面对很少诈唬的对手可以弃得更多。`,
+  };
+}
+
+function bluff(rng: Rng): PQuestion {
+  const { pot, bet, label } = potAndBet(rng);
+  const r = bet / (pot + 2 * bet);
+  const valuePerBluff = (pot + bet) / bet;
+  return {
+    type: 'bluff',
+    prompt: `River 底池 ${bb(pot)}，你打算下注 ${bb(bet)}（${label}）。要让对手跟注和弃牌都一样，你的下注范围里诈唬最多占多少？`,
+    pot, bet,
+    ...pctChoices(r, [bet / (pot + bet), pot / (pot + bet), bet / pot, r + 0.12], rng),
+    formula: `下注 ÷（底池 + 2 × 下注）= ${bet} ÷ (${pot} + 2 × ${bet})`,
+    explain: `对手跟注需要 ${pct(r)} 的胜率，所以你的下注里诈唬占 ${pct(r)} 时他跟不跟都一样。也就是大约每 ${valuePerBluff.toFixed(1)} 手价值下注配 1 手诈唬。下注越大，可以带的诈唬越多。`,
+  };
+}
+
+function callfold(rng: Rng): PQuestion {
+  for (;;) {
+    const d = pick(DRAWS.filter((x) => x.outs >= 4 && x.outs <= 15 && !x.name.includes('Set')), rng);
+    const { pot, bet, label } = potAndBet(rng);
+    const eq = exactEquity(d.outs, 1);
+    const need = bet / (pot + 2 * bet);
+    if (Math.abs(eq - need) < 0.04) continue;
+    const call = eq > need;
+    return {
+      type: 'callfold',
+      prompt: `Turn 上你有${d.name}（${d.outs} 个 Outs，假设都是干净的）。底池 ${bb(pot)}，对手下注 ${bb(bet)}（${label}），后面没有隐含赔率。跟还是弃？`,
+      pot, bet,
+      options: ['Call', 'Fold'], answer: call ? 0 : 1,
+      formula: `胜率 ≈ ${d.outs} × 2 = ${d.outs * 2}%（准确 ${(eq * 100).toFixed(1)}%）；需要 ${bet} ÷ ${pot + 2 * bet} = ${pct(need)}`,
+      explain: call
+        ? `胜率约 ${pct(eq)}，高于需要的 ${pct(need)}，跟注长期赚钱。`
+        : `胜率约 ${pct(eq)}，低于需要的 ${pct(need)}，只跟一张牌不划算。实战中如果中了能多赢不少（隐含赔率），差距小的时候可以考虑跟。`,
+    };
+  }
+}
+
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold };
+
+export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
+  return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);
+}
+
+// ---------------- Stats ----------------
+
+export interface PStats { total: number; correct: number; bestStreak: number; byType: Partial<Record<PType, { n: number; ok: number }>> }
+const KEY = 'poker.postDrill.v1';
+export const emptyPStats = (): PStats => ({ total: 0, correct: 0, bestStreak: 0, byType: {} });
+export function loadPStats(): PStats {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && typeof s.total === 'number') return { ...emptyPStats(), ...s };
+  } catch { /* ignore */ }
+  return emptyPStats();
+}
+export const savePStats = (s: PStats) => localStorage.setItem(KEY, JSON.stringify(s));
+export function recordP(s: PStats, type: PType, ok: boolean, streak: number): PStats {
+  const t = s.byType[type] ?? { n: 0, ok: 0 };
+  return {
+    total: s.total + 1, correct: s.correct + (ok ? 1 : 0), bestStreak: Math.max(s.bestStreak, streak),
+    byType: { ...s.byType, [type]: { n: t.n + 1, ok: t.ok + (ok ? 1 : 0) } },
+  };
+}

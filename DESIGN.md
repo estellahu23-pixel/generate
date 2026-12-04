@@ -81,6 +81,14 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Prompts:** a "需要你操作" step (fill the board, pick the winner) uses the warning-soft surface. The action buttons use the same ranked trio as the play table.
 - **Mobile:** the table preview is hidden, and the action log carries the same information.
 
+### Postflop drills
+- **Shared layout:** it reuses the range-drill frame: a controls panel, the question card, and a 320px side column. The type chips are grouped by 读牌 / 算数 / 实战, with the group name as the picker label.
+- **Cards:** shown in labelled rows (你 / 对手 / 公共牌) at 60×84, or 50×70 on mobile. After a showdown answer, hole cards outside the best five are dimmed and the ones in it get the success ring.
+- **Money:** the pot and bet are Fraunces numerals, not buried in the prompt.
+- **Answer buttons:** an equal-width grid (4, 3 or 2 columns), with 1–4 kbd hints that are hidden on mobile. They use the same success/error rings as the range drill.
+- **Formula line:** a surface-2 strip with tabular numerals under the verdict, so the arithmetic is visible.
+- **Side column:** per-type accuracy with 专练 links, and a cheat sheet (formulas plus a bet-size → required equity / MDF table).
+
 ### Coach
 - **Verdict marks:** a 22px round mark (✓ good on success, ~ ok on muted, ! mistake on error). It never relies on colour alone: each mark has a symbol and an aria label.
 - **Decision rows:** the street label, what you did, then the reason in muted text. The leak name is in error colour, followed by two text links (范围表 / 专练). In the replay the active step's row gets an accent-soft wash, and clicking a title jumps to that step.
@@ -128,6 +136,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the postflop fundamentals drills page (翻后训练).
 - 2026-12-04: added coach mode (live feedback at the table, a review section in the replay, and the leak report under hand history).
 - 2026-12-04: added manual hand entry. The table layout now supports 2–9 seats with the hero rotated to the bottom.
 - 2026-12-04: added the equity calculator, and the mobile nav now scrolls sideways instead of wrapping.

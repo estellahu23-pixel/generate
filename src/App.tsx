@@ -2,12 +2,13 @@ import { useCallback, useState } from 'react';
 import History from './ui/History';
 import PlayTable from './ui/PlayTable';
 import Equity, { EquityPreset } from './ui/Equity';
+import Postflop from './ui/Postflop';
 import Ranges, { RangeFocus } from './ui/Ranges';
 import Rules from './ui/Rules';
 
 declare const __SINGLE_FILE__: boolean;
 
-type Tab = 'play' | 'history' | 'ranges' | 'equity' | 'rules';
+type Tab = 'play' | 'history' | 'ranges' | 'postflop' | 'equity' | 'rules';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('play');
@@ -35,6 +36,7 @@ export default function App() {
           <button className={tab === 'play' ? 'active' : ''} onClick={() => setTab('play')}>牌桌</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>手牌记录</button>
           <button className={tab === 'ranges' ? 'active' : ''} onClick={() => setTab('ranges')}>GTO 范围</button>
+          <button className={tab === 'postflop' ? 'active' : ''} onClick={() => setTab('postflop')}>翻后训练</button>
           <button className={tab === 'equity' ? 'active' : ''} onClick={() => setTab('equity')}>胜率计算</button>
           <button className={tab === 'rules' ? 'active' : ''} onClick={() => setTab('rules')}>规则与术语</button>
         </nav>
@@ -49,6 +51,7 @@ export default function App() {
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
         {tab === 'ranges' && <Ranges focus={focus} />}
+        {tab === 'postflop' && <Postflop />}
         {tab === 'equity' && <Equity preset={equityPreset} />}
         {tab === 'rules' && <Rules />}
       </main>
