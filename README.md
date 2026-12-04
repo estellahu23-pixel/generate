@@ -27,7 +27,7 @@
 | 安装成桌面 App | 用 Chrome 或 Edge 打开在线网址，点地址栏右边的「安装」 |
 | 离线单文件 | 在线版右上角「下载离线版」，或者自己运行 `npm run build:single`，然后双击 `poker.html` |
 
-> 手牌记录保存在各自的浏览器里。想在在线版和离线版之间同步，用「导出」和「导入」。
+> 记录保存在各自的浏览器里。在线版可以开「多设备同步」（右上角「同步」），电脑和手机输入同一个同步码就会自动同步；离线版和在线版之间用「导出」和「导入」。
 
 ## 开发
 
@@ -43,6 +43,12 @@ npm run build:single # 离线单文件 -> dist-single/poker.html
 
 仓库里已经有 `railway.json`。在 Railway 上选 **New Project → Deploy from GitHub repo**，选这个仓库和分支，再到 **Settings → Networking → Generate Domain** 生成网址。之后每次推送代码都会自动重新部署。
 
+### 开启多设备同步
+
+同步需要一块不会随重新部署清空的磁盘：在 Railway 项目画布上右键这个服务 → **Attach Volume**，挂载路径填 `/data`。Railway 会自动设置 `RAILWAY_VOLUME_MOUNT_PATH`，服务器启动日志里出现 `sync storage in /data` 就说明好了。没有 Volume 时网站照常能用，只是同步会提示「服务器还没有配置存储空间」。本地测试可以用 `SYNC_DIR=./sync-data npm start`。
+
+同步的内容：手牌记录、答题记录、复习卡、各题型正确率、学习路径进度、每日目标和牌桌设置。数据在浏览器里用同步码加密（AES-GCM）后才上传，服务器只存密文，文件名是同步码的哈希。两台设备都改过的数据按「上次同步的版本」做三方合并：新增和删除都保留，计数相加。
+
 ## 代码结构
 
 ```
@@ -55,7 +61,7 @@ src/train/    每日训练、复习卡（间隔重复）、学习路径、答题
 src/manual/   实战手牌录入
 src/ui/       牌桌、手牌记录、规则页
 src/storage.ts 手牌记录的保存、统计和回放
-server.js     Railway 上用的静态文件服务（没有依赖）
+server.js     Railway 上用的静态文件服务和同步接口（没有依赖）
 ```
 
 ## 后续计划

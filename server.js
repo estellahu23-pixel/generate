@@ -66,7 +66,73 @@ function send(req, res, status, file, extraHeaders = {}) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+// ---------- Sync storage ----------
+// Each sync group is one encrypted blob, addressed by a hash the browser derives from the sync code.
+// The server never sees the code or the content. Storage needs a persistent disk (a Railway volume).
+const syncDir = process.env.SYNC_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
+const SYNC_MAX = 20 * 1024 * 1024;
+const hits = new Map(); // ip -> { n, t }
+
+function json(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
+  res.end(body);
+}
+
+function limited(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const h = hits.get(ip);
+  if (!h || now - h.t > 60_000) { hits.set(ip, { n: 1, t: now }); if (hits.size > 5000) hits.clear(); return false; }
+  return ++h.n > 120;
+}
+
+function handleSync(req, res, id) {
+  if (!/^[0-9a-f]{64}$/.test(id)) return json(res, 400, { error: 'bad-id' });
+  if (!syncDir) return json(res, 503, { error: 'no-storage' });
+  if (limited(req)) return json(res, 429, { error: 'too-many' });
+  const file = path.join(syncDir, 'sync', `${id}.json`);
+  const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+
+  if (req.method === 'GET') {
+    const cur = read();
+    return json(res, 200, cur ?? { rev: 0 });
+  }
+  if (req.method !== 'PUT') return json(res, 405, { error: 'method' });
+
+  const chunks = [];
+  let size = 0;
+  req.on('data', (c) => {
+    size += c.length;
+    if (size > SYNC_MAX) { json(res, 413, { error: 'too-large' }); req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    if (res.headersSent) return;
+    let body;
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return json(res, 400, { error: 'bad-json' }); }
+    if (typeof body?.blob !== 'string' || !Number.isInteger(body?.base)) return json(res, 400, { error: 'bad-body' });
+    // Read, compare and write synchronously, so two uploads can't interleave.
+    const cur = read();
+    const rev = cur ? cur.rev : 0;
+    if (body.base !== rev) return json(res, 409, { rev });
+    const next = { rev: rev + 1, t: Date.now(), blob: body.blob };
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify(next));
+      fs.renameSync(`${file}.tmp`, file);
+    } catch (e) {
+      console.error('sync write failed', e);
+      return json(res, 500, { error: 'write-failed' });
+    }
+    json(res, 200, { rev: next.rev, t: next.t });
+  });
+}
+
 http.createServer((req, res) => {
+  const sync = /^\/api\/sync\/([^/]+)$/.exec((req.url || '').split('?')[0]);
+  if (sync) return handleSync(req, res, sync[1]);
+  if (req.url?.startsWith('/api/')) return json(res, 404, { error: 'not-found' });
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { ...SECURITY_HEADERS, Allow: 'GET, HEAD' }).end();
     return;
@@ -98,4 +164,4 @@ http.createServer((req, res) => {
     // Extensionless paths are app routes: serve the app.
     send(req, res, 200, index, { 'Cache-Control': 'no-cache' });
   }
-}).listen(port, '0.0.0.0', () => console.log(`Poker trainer on :${port}`));
+}).listen(port, '0.0.0.0', () => console.log(`Poker trainer on :${port}${syncDir ? `, sync storage in ${syncDir}` : ', sync disabled (no storage)'}`));

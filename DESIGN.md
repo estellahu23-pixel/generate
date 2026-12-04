@@ -105,6 +105,12 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Advice panel:** texture tags as small surface-2 chips, the C-bet plan in an accent-tinted strip, reason bullets with accent markers, and a muted caveat that this is a heuristic rather than a solver.
 - **Progressive equity:** the equity refines over animation frames, and the plan appears only after 8,000 samples so it doesn't flicker.
 
+### Sync (多设备同步)
+- **Header button:** a secondary button with an 8px status dot: grey when off, success green when synced, cobalt while syncing, error red (with red text) when the last sync failed. The label changes the same way: 同步 / 已同步 / 同步中… / 同步出错. On mobile it sits at the right of the logo row, and the nav wraps below.
+- **Dialog:** a native `<dialog>` (520px, r-lg, elev-2, a 35% dark backdrop). It enters with a 160ms fade-up, and no animation under reduced motion. Esc and a backdrop click close it.
+- **Sync code:** monospace on accent-soft, select-all on tap. When sync is on, it's masked after the first group until 显示 is pressed.
+- **Turning sync off:** a muted danger link below a divider that asks for confirmation inline; there's no second modal.
+
 ### Coach
 - **Verdict marks:** a 22px round mark (✓ good on success, ~ ok on muted, ! mistake on error). It never relies on colour alone: each mark has a symbol and an aria label.
 - **Decision rows:** the street label, what you did, then the reason in muted text. The leak name is in error colour, followed by two text links (范围表 / 专练). In the replay the active step's row gets an accent-soft wash, and clicking a title jumps to that step.
@@ -152,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added multi-device sync (header status button and dialog).
 - 2026-12-04: added an 安装到桌面 secondary button in the header. It shows only when the browser offers to install the app (Chrome / Edge) and is hidden on mobile.
 - 2026-12-04: added the board analyzer (牌面分析器) as a second mode of 翻后训练, and a 牌面优势 question type.
 - 2026-12-04: added a "为什么" block (surface-2 panel with accent bullets) to range answers and the chart's hand panel. Fixed the why-chip in the daily session picking up the coach report's leak-list styles (the modifier classes are now `why-*`).

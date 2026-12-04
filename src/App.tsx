@@ -6,6 +6,8 @@ import Postflop from './ui/Postflop';
 import Ranges, { RangeFocus } from './ui/Ranges';
 import Rules from './ui/Rules';
 import Today, { markVisited } from './ui/Today';
+import SyncButton from './ui/Sync';
+import { SYNC_AVAILABLE } from './sync/sync';
 
 declare const __SINGLE_FILE__: boolean;
 
@@ -54,16 +56,19 @@ export default function App() {
           <button className={tab === 'equity' ? 'active' : ''} onClick={() => setTab('equity')}>胜率计算</button>
           <button className={tab === 'rules' ? 'active' : ''} onClick={() => setTab('rules')}>规则与术语</button>
         </nav>
+        <div className="head-actions">
         {install && (
           <button className="install" onClick={install} title="在桌面（或开始菜单 / 启动台）放一个图标，像普通软件一样单独打开">
             安装到桌面
           </button>
         )}
+        {SYNC_AVAILABLE && <SyncButton />}
         {!__SINGLE_FILE__ && (
-          <a className={`download ${install ? 'next' : ''}`} href="./poker.html" download title="下载后双击即可离线打开（记录保存在打开它的浏览器里）">
+          <a className="download" href="./poker.html" download title="下载后双击即可离线打开（记录保存在打开它的浏览器里）">
             下载离线版
           </a>
         )}
+        </div>
       </header>
       <main>
         {/* Keep the table mounted so a hand in progress survives switching tabs. */}
