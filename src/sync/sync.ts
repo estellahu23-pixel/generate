@@ -184,6 +184,8 @@ const MESSAGES: Record<string, string> = {
   'too-many': '同步太频繁，稍后会自动再试。',
   'bad-code': '这个同步码的数据解不开，请确认同步码是否正确。',
   offline: '连不上服务器（可能没网），恢复后会自动同步。',
+  'http-502': '服务器正在重启（比如刚更新或刚改过设置），过一两分钟再点「立即同步」。',
+  'http-503': '服务器正在重启，过一两分钟再点「立即同步」。',
 };
 
 class SyncError extends Error {}
@@ -224,7 +226,7 @@ async function once() {
   const { id, key } = await keysFor(cfg.code);
   const url = `./api/sync/${id}`;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const res = await api(url);
+    const res = await api(`${url}?t=${Date.now()}`); // the query keeps any older service worker from serving a cached copy
     let remote: Snapshot | null = null, remoteRev = 0;
     if (res.ok) {
       const j = await res.json();
