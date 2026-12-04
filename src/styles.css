@@ -45,6 +45,9 @@
   --accent-hover: oklch(0.44 0.145 249);
   --accent-soft: oklch(0.93 0.032 245);
   --accent-fg: oklch(0.99 0.004 250);
+  --range-raise: var(--accent);
+  --range-call: oklch(0.8 0.075 225);   /* sky: second action, lighter than cobalt */
+  --range-fold: var(--surface-2);
   --table: oklch(0.925 0.024 240);      /* ice table top */
   --table-rail: oklch(0.86 0.035 242);
   --success: oklch(0.52 0.12 158);
@@ -324,6 +327,85 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 .terms div:last-child { border-bottom: none; }
 .terms dt { font-weight: 600; color: var(--accent); }
 .terms dd { margin: 0; line-height: 1.65; }
+
+/* ---------- GTO range charts ---------- */
+.ranges { max-width: 1180px; margin: 0 auto; }
+.range-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
+.seg-group { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: var(--r-sm); }
+.seg-group button { background: transparent; border: none; min-height: 32px; padding: 5px 14px; color: var(--muted); border-radius: 4px; }
+.seg-group button:hover:not(:disabled) { color: var(--fg); }
+.seg-group button.active { background: var(--surface); color: var(--fg); box-shadow: var(--elev-1); }
+.range-pickers { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); }
+.picker { display: flex; align-items: center; gap: var(--s2); }
+.picker-label { font-size: var(--fs-sm); color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.chip { min-height: 32px; min-width: 48px; padding: 4px 10px; font-weight: 600; font-size: var(--fs-sm); letter-spacing: 0.04em; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.chip.active:hover:not(:disabled) { border-color: var(--accent); }
+
+.range-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s4); align-items: start; }
+.range-grid-panel { padding: var(--s4); }
+.range-grid { display: grid; gap: 2px; }
+.range-row { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+.rc {
+  aspect-ratio: 1 / 1; min-height: 0; padding: 0; border: none; border-radius: 3px;
+  font-family: var(--font-body); font-size: clamp(9px, 1.15vw, 13px); font-weight: 600; letter-spacing: -0.01em;
+  color: var(--fg); background-color: var(--range-fold);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}
+.rc { --halo: var(--range-fold); text-shadow: 0 0 3px var(--halo), 0 0 2px var(--halo), 0 0 1px var(--halo); }
+.rc.mid-call { --halo: var(--range-call); }
+.rc.dark { color: var(--accent-fg); --halo: var(--range-raise); }
+.rc:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--fg); }
+.rc.sel { box-shadow: inset 0 0 0 2px var(--fg), 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); position: relative; z-index: 1; }
+.rc:active:not(:disabled) { transform: none; }
+.range-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s4); font-size: var(--fs-sm); align-items: center; }
+.range-legend span { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.range-legend .muted { margin-left: auto; font-size: var(--fs-xs); }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.raise, .seg.raise { background: var(--range-raise); }
+.sw.call, .seg.call { background: var(--range-call); }
+.sw.fold, .seg.fold { background: var(--range-fold); box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+.range-side .panel:first-child { position: sticky; top: var(--s4); }
+.range-title { font-size: var(--fs-lg) !important; margin-bottom: var(--s1) !important; }
+.range-sizing { margin: 0 0 var(--s3); font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
+.range-hand { border-top: 1px solid var(--border); padding-top: var(--s3); margin-top: var(--s3); }
+.range-hand-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--s2); }
+.range-hand-label { font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 600; line-height: 1; }
+.range-hand-freqs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-top: var(--s3); }
+.range-hand-freqs div { display: flex; flex-direction: column; gap: 2px; }
+.range-hand-freqs span { font-size: var(--fs-xs); color: var(--muted); }
+.range-hand-freqs b { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; }
+.range-help ul { margin: 0; padding-left: 1.1em; font-size: var(--fs-sm); line-height: 1.7; color: var(--muted); }
+.range-help li { margin-bottom: var(--s2); }
+.range-help b { color: var(--fg); }
+
+.freq-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 1px; background: var(--surface); }
+.freq-bar.lg { height: 12px; }
+.freq-bar .seg { display: block; min-width: 2px; }
+
+/* Hint panel block */
+.gto-hint { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s3); margin: var(--s2) 0 var(--s3); }
+.gto-hint-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); font-size: var(--fs-xs); color: var(--muted); margin-bottom: var(--s2); }
+.gto-hint-action { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; margin-top: var(--s2); }
+.gto-hint-size { font-size: var(--fs-xs); color: var(--muted); }
+.gto-hint .hint-note { margin-bottom: 0; }
+button.link { white-space: nowrap; background: none; border: none; padding: 0; min-height: 24px; color: var(--accent); font-size: var(--fs-sm); font-weight: 600; }
+button.link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 1000px) {
+  .range-body { grid-template-columns: 1fr; }
+  .range-side .panel:first-child { position: static; }
+}
+@media (max-width: 640px) {
+  .range-grid-panel { padding: var(--s2); }
+  .range-grid, .range-row { gap: 1px; }
+  .rc { font-size: 9px; border-radius: 2px; letter-spacing: -0.03em; }
+  .seg-group { width: 100%; }
+  .seg-group button { flex: 1; padding: 5px 6px; }
+  .range-legend .muted { margin-left: 0; }
+}
 
 /* ---------- Small screens ---------- */
 @media (max-width: 760px) {

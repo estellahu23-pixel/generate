@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BOT_PROFILES, BotStyle, decide, OPEN_RANGE } from '../ai/bot';
+import { BOT_PROFILES, BotStyle, decide } from '../ai/bot';
 import { handLabel } from '../engine/cards';
 import { equityVsRandom, preflopPercentile } from '../engine/equity';
 import {
   applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES,
 } from '../engine/game';
+import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
+import { describeFreq, FreqBar, RangeFocus } from './Ranges';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
 const SB = 50, BB = 100, START = 100 * BB;
@@ -35,7 +37,7 @@ const loadSettings = (): Settings => ({
   ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 });
 
-export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) {
+export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: () => void; onOpenRange: (f: RangeFocus) => void }) {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const set = (patch: Partial<Settings>) => {
     const s = { ...settings, ...patch };
@@ -204,7 +206,7 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
       </div>
 
       <aside className="play-side">
-        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} />}
+        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} />}
         <HandLog game={game} />
       </aside>
     </div>
@@ -276,7 +278,7 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
   );
 }
 
-function Hints({ game }: { game: GameState }) {
+function Hints({ game, onOpenRange }: { game: GameState; onOpenRange: (f: RangeFocus) => void }) {
   const hero = game.players[0];
   const opponents = game.players.filter((p) => !p.folded && p.seat !== 0).length;
   const boardKey = game.board.join(',');
@@ -290,25 +292,29 @@ function Hints({ game }: { game: GameState }) {
   const pct = preflopPercentile(hero.hole[0], hero.hole[1]);
   const legal = game.toAct === 0 ? legalActions(game) : null;
   const pot = potSize(game);
-  const preRaises = game.actions.filter((a) => a.street === 'preflop' && (a.type === 'raise' || a.type === 'bet')).length;
+  const chart = game.street === 'preflop' && game.toAct === 0 ? spotForGame(game) : null;
 
   return (
     <div className="panel hints">
       <h3>提示</h3>
       <div className="hint-row"><span>你的位置</span><b>{pos}</b></div>
       <div className="hint-row"><span>Hand</span><b>{label}（前 {(pct * 100).toFixed(0)}%）</b></div>
-      {game.street === 'preflop' && preRaises === 0 && pos !== 'BB' && (
-        <div className="hint-note">
-          {pos} 位置标准 Open 范围约为前 {(OPEN_RANGE[pos] * 100).toFixed(0)}% 的手牌，
-          这手牌{pct <= OPEN_RANGE[pos] ? <b className="pos">在范围内，可以 Raise 开池</b> : <b className="neg">在范围外，通常 Fold</b>}。
-        </div>
-      )}
-      {game.street === 'preflop' && preRaises === 1 && (
-        <div className="hint-note">
-          面对一次 Raise：前 ~5% 的强牌（如 QQ+、AK）可以 3Bet，前 ~12% 可以考虑 Call
-          {pos === 'BB' ? '（大盲位价格好，可以再宽一些）' : ''}，其余一般 Fold。
-        </div>
-      )}
+      {chart?.spot && (() => {
+        const f = freqOf(chart.spot, label);
+        return (
+          <div className="gto-hint">
+            <div className="gto-hint-head">
+              <span>GTO 范围 · {chart.spot.title}</span>
+              <button className="link" onClick={() => onOpenRange({ spotId: chart.spot.id, hand: label })}>查看范围表</button>
+            </div>
+            <FreqBar f={f} className="lg" />
+            <div className="gto-hint-action">{f.fold >= 0.999 ? 'Fold' : describeFreq(chart.spot, f)}</div>
+            <div className="gto-hint-size">{f.raise > 0 ? chart.spot.sizing : ''}</div>
+            {chart.caveat && <div className="hint-note">{chart.caveat}</div>}
+          </div>
+        );
+      })()}
+      {chart && !chart.spot && <div className="hint-note">{chart.reason}</div>}
       <div className="hint-row">
         <span>Equity（对 {opponents} 个随机手牌）</span>
         <b>{(equity * 100).toFixed(1)}%</b>
@@ -325,7 +331,7 @@ function Hints({ game }: { game: GameState }) {
           </div>
         </>
       )}
-      <div className="hint-foot">Equity 是对随机手牌的模拟结果，不是 GTO 解。GTO 范围表会在后续版本加入。</div>
+      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是对随机手牌的模拟结果。</div>
     </div>
   );
 }

@@ -1,0 +1,271 @@
+import { RANKS } from '../engine/cards';
+import { GameState, positionName } from '../engine/game';
+
+/*
+ * Simplified 6-max, 100bb cash-game preflop charts.
+ *
+ * These are approximations of common solver outputs (2.5BB opens, SB opens 3BB,
+ * ~3x in-position 3-bets, ~4x out-of-position 3-bets, ~2.2x 4-bets), rounded to
+ * easy-to-learn frequencies. They are a study aid, not an exact solver solution.
+ *
+ * Range syntax: comma-separated tokens, each optionally followed by ":freq" (0..1).
+ *   "QQ+"      pairs QQ..AA          "K9s+"   K9s, KTs, KJs, KQs
+ *   "88-55"    88, 77, 66, 55        "A9s-A6s" same high card, kicker 9..6
+ *   "T9s-54s"  connectors stepping down together
+ * When a hand appears twice in one action string, the later token wins.
+ */
+
+export type Position = 'UTG' | 'HJ' | 'CO' | 'BTN' | 'SB' | 'BB';
+export const POSITIONS: Position[] = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+
+export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet';
+
+export interface Freq { raise: number; call: number; fold: number }
+
+export interface Spot {
+  id: string;
+  kind: SpotKind;
+  hero: Position;
+  /** The opener for vsOpen spots. */
+  villain?: Position;
+  title: string;
+  raiseLabel: string;
+  callLabel: string;
+  sizing: string;
+  note?: string;
+  raise: Map<string, number>;
+  call: Map<string, number>;
+}
+
+const R = (ch: string) => {
+  const i = RANKS.indexOf(ch.toUpperCase());
+  if (i < 0) throw new Error(`Bad rank: ${ch}`);
+  return i;
+};
+const label = (hi: number, lo: number, kind: '' | 's' | 'o') => RANKS[hi] + RANKS[lo] + (hi === lo ? '' : kind);
+
+function parseHand(t: string): { hi: number; lo: number; kind: '' | 's' | 'o' } {
+  const hi = R(t[0]), lo = R(t[1]);
+  const kind = (t[2] ?? '') as '' | 's' | 'o';
+  if (hi < lo) throw new Error(`Write the high card first: ${t}`);
+  if (hi !== lo && kind !== 's' && kind !== 'o') throw new Error(`Need s/o: ${t}`);
+  return { hi, lo, kind };
+}
+
+function expand(token: string): string[] {
+  if (token.endsWith('+')) {
+    const h = parseHand(token.slice(0, -1));
+    const out: string[] = [];
+    if (h.hi === h.lo) for (let r = h.hi; r <= 12; r++) out.push(label(r, r, ''));
+    else for (let lo = h.lo; lo < h.hi; lo++) out.push(label(h.hi, lo, h.kind));
+    return out;
+  }
+  if (token.includes('-')) {
+    const [a, b] = token.split('-').map(parseHand);
+    const out: string[] = [];
+    if (a.hi === a.lo && b.hi === b.lo) {
+      for (let r = a.hi; r >= b.hi; r--) out.push(label(r, r, ''));
+    } else if (a.hi === b.hi) {
+      for (let lo = a.lo; lo >= b.lo; lo--) out.push(label(a.hi, lo, a.kind));
+    } else {
+      const gap = a.hi - a.lo;
+      if (b.hi - b.lo !== gap) throw new Error(`Uneven range: ${token}`);
+      for (let hi = a.hi; hi >= b.hi; hi--) out.push(label(hi, hi - gap, a.kind));
+    }
+    if (!out.length) throw new Error(`Empty range: ${token}`);
+    return out;
+  }
+  const h = parseHand(token);
+  return [label(h.hi, h.lo, h.kind)];
+}
+
+export function parseRange(s: string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const raw of s.split(',')) {
+    const t = raw.trim();
+    if (!t) continue;
+    const [body, f] = t.split(':');
+    const freq = f === undefined ? 1 : Number(f);
+    if (!(freq >= 0 && freq <= 1)) throw new Error(`Bad frequency: ${t}`);
+    for (const h of expand(body)) m.set(h, freq);
+  }
+  return m;
+}
+
+/** 13x13 grid order: row/col 0 = A. Upper-right suited, lower-left offsuit. */
+export function gridLabel(row: number, col: number): string {
+  const a = 12 - row, b = 12 - col;
+  if (a === b) return label(a, a, '');
+  return a > b ? label(a, b, 's') : label(b, a, 'o');
+}
+
+export const ALL_HANDS: string[] = Array.from({ length: 169 }, (_, i) => gridLabel(Math.floor(i / 13), i % 13));
+
+export const combosOf = (h: string) => (h.length === 2 ? 6 : h[2] === 's' ? 4 : 12);
+
+export function freqOf(spot: Spot, hand: string): Freq {
+  const raise = spot.raise.get(hand) ?? 0;
+  const call = spot.call.get(hand) ?? 0;
+  return { raise, call, fold: Math.max(0, 1 - raise - call) };
+}
+
+/** Share of all 1326 combos in each action. */
+export function spotTotals(spot: Spot): Freq {
+  let raise = 0, call = 0;
+  for (const h of ALL_HANDS) {
+    const f = freqOf(spot, h);
+    raise += f.raise * combosOf(h);
+    call += f.call * combosOf(h);
+  }
+  return { raise: raise / 1326, call: call / 1326, fold: 1 - (raise + call) / 1326 };
+}
+
+// ---------------- Data ----------------
+
+interface RawSpot { kind: SpotKind; hero: Position; villain?: Position; raise: string; call?: string; note?: string }
+
+const RFI: RawSpot[] = [
+  { kind: 'rfi', hero: 'UTG', raise: '44+, 33:0.5, 22:0.5, A2s+, K9s+, QTs+, Q9s:0.5, JTs, J9s:0.5, T9s, 98s:0.5, 87s:0.5, 76s:0.5, ATo+, KJo+, QJo:0.3' },
+  { kind: 'rfi', hero: 'HJ', raise: '33+, 22:0.5, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, 65s:0.5, ATo+, A9o:0.3, KTo+, QJo, QTo:0.3, JTo:0.3' },
+  { kind: 'rfi', hero: 'CO', raise: '22+, A2s+, K5s+, Q8s+, Q7s:0.5, J8s+, T8s+, T7s:0.5, 97s+, 86s+, 75s+, 65s, 64s:0.5, 54s, A8o+, A5o:0.5, KTo+, K9o:0.3, QTo+, JTo, T9o:0.3' },
+  { kind: 'rfi', hero: 'BTN', raise: '22+, A2s+, K2s+, Q4s+, Q3s:0.5, J6s+, J5s:0.5, T6s+, 96s+, 85s+, 75s+, 74s:0.5, 64s+, 53s+, 43s:0.5, A2o+, K8o+, K7o:0.5, Q9o+, Q8o:0.5, J8o+, T8o+, 98o, 87o:0.3' },
+  {
+    kind: 'rfi', hero: 'SB',
+    raise: '22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, 53s:0.5, A2o+, K9o+, K8o:0.5, QTo+, Q9o:0.5, J9o+, T9o:0.5',
+    note: 'Solver 在 SB 会混合 Limp；这里用简化的 Raise-or-Fold 打法，更容易学，也不会亏多少。',
+  },
+];
+
+const VS_OPEN: RawSpot[] = [
+  { kind: 'vsOpen', hero: 'HJ', villain: 'UTG',
+    raise: 'QQ+, AKs, AKo, JJ:0.4, AQs:0.4, A5s:0.5, A4s:0.4, KQs:0.3, AQo:0.25',
+    call: 'JJ:0.6, TT, 99, 88:0.5, 77:0.3, AQs:0.6, AJs, ATs:0.5, KQs:0.7, KJs:0.5, QJs:0.5, JTs:0.5, T9s:0.3, AQo:0.4' },
+  { kind: 'vsOpen', hero: 'CO', villain: 'UTG',
+    raise: 'QQ+, AKs, AKo, JJ:0.4, AQs:0.5, A5s:0.6, A4s:0.4, KQs:0.3, KJs:0.2, AQo:0.3',
+    call: 'JJ:0.6, TT, 99, 88, 77:0.5, 66:0.3, AQs:0.5, AJs, ATs, KQs:0.7, KJs:0.6, QJs:0.7, JTs:0.7, T9s:0.5, 98s:0.3, AQo:0.5' },
+  { kind: 'vsOpen', hero: 'CO', villain: 'HJ',
+    raise: 'JJ+, AKs, AQs, AKo, TT:0.4, AJs:0.4, A5s, A4s:0.6, A3s:0.3, KQs:0.5, KJs:0.3, QJs:0.2, AQo:0.5',
+    call: 'TT:0.6, 99, 88, 77:0.6, 66:0.4, 55:0.3, AJs:0.6, ATs, A9s:0.3, KQs:0.5, KJs:0.7, KTs:0.5, QJs:0.8, QTs:0.4, JTs, T9s:0.6, 98s:0.4, 87s:0.3, AQo:0.5, AJo:0.3' },
+  { kind: 'vsOpen', hero: 'BTN', villain: 'UTG',
+    raise: 'QQ+, AKs, AKo, JJ:0.3, AQs:0.4, A5s:0.5, A4s:0.4, KQs:0.3, KJs:0.2, 76s:0.2, 65s:0.2, AQo:0.3',
+    call: 'JJ:0.7, TT-66, 55:0.6, 44:0.4, 33:0.3, 22:0.3, AQs:0.6, AJs, ATs, A9s:0.5, KQs:0.7, KJs:0.8, KTs, QJs, QTs:0.7, JTs, T9s, 98s, 87s:0.7, 76s:0.5, 65s:0.4, AQo:0.7, AJo:0.3, KQo:0.4' },
+  { kind: 'vsOpen', hero: 'BTN', villain: 'HJ',
+    raise: 'JJ+, AKs, AQs, AKo, TT:0.3, AJs:0.4, A5s:0.7, A4s:0.6, A3s:0.3, KQs:0.4, KJs:0.3, QJs:0.2, 76s:0.25, 65s:0.25, AQo:0.5',
+    call: 'TT:0.7, 99-55, 44:0.6, 33:0.5, 22:0.5, AJs:0.6, ATs, A9s, A8s:0.5, A7s:0.3, KQs:0.6, KJs:0.7, KTs, K9s:0.5, QJs:0.8, QTs, Q9s:0.4, JTs, J9s:0.6, T9s, T8s:0.5, 98s, 97s:0.3, 87s, 76s:0.75, 65s:0.75, 54s:0.5, AQo:0.5, AJo:0.6, KQo:0.6, KJo:0.3' },
+  { kind: 'vsOpen', hero: 'BTN', villain: 'CO',
+    raise: 'TT+, 99:0.3, AKs, AQs, AJs:0.6, A5s, A4s, A3s:0.5, A2s:0.3, KQs:0.6, KJs:0.5, KTs:0.3, K9s:0.3, QJs:0.4, JTs:0.3, T9s:0.2, 65s:0.3, 54s:0.3, AKo, AQo:0.7, AJo:0.3, KQo:0.3',
+    call: '99:0.7, 88-44, 33:0.7, 22:0.7, AJs:0.4, ATs, A9s, A8s, A7s:0.6, A6s:0.5, KQs:0.4, KJs:0.5, KTs:0.7, K9s:0.6, QJs:0.6, QTs, Q9s:0.6, JTs:0.7, J9s, T9s:0.8, T8s:0.6, 98s, 97s:0.5, 87s, 86s:0.3, 76s, 65s:0.7, 54s:0.5, AQo:0.3, AJo:0.6, ATo:0.4, KQo:0.7, KJo:0.4, QJo:0.3' },
+  { kind: 'vsOpen', hero: 'SB', villain: 'UTG',
+    raise: 'QQ+, AKs, AKo, JJ:0.7, TT:0.4, AQs, AJs:0.5, A5s:0.5, A4s:0.4, KQs:0.6, KJs:0.3, QJs:0.2, AQo:0.5',
+    note: 'SB 面对 Open 用 3Bet-or-Fold：位置最差，平跟会被 BB 挤压，还要在没有位置的情况下打完整手牌。' },
+  { kind: 'vsOpen', hero: 'SB', villain: 'HJ',
+    raise: 'JJ+, TT:0.7, 99:0.4, AKs, AQs, AJs, ATs:0.5, A5s:0.7, A4s:0.6, A3s:0.3, KQs, KJs:0.5, KTs:0.3, QJs:0.4, JTs:0.3, AKo, AQo:0.8, AJo:0.3, KQo:0.3',
+    note: 'SB 面对 Open 用 3Bet-or-Fold。' },
+  { kind: 'vsOpen', hero: 'SB', villain: 'CO',
+    raise: 'TT+, 99:0.7, 88:0.5, 77:0.3, AKs, AQs, AJs, ATs, A9s:0.4, A5s, A4s, A3s:0.6, A2s:0.4, KQs, KJs, KTs:0.6, K9s:0.3, QJs:0.8, QTs:0.5, JTs:0.6, T9s:0.4, 98s:0.3, 87s:0.2, AKo, AQo, AJo:0.6, ATo:0.3, KQo:0.6, KJo:0.3',
+    note: 'SB 面对 Open 用 3Bet-or-Fold。' },
+  { kind: 'vsOpen', hero: 'SB', villain: 'BTN',
+    raise: '88+, 77:0.7, 66:0.5, 55:0.4, 44:0.3, A2s+, K8s+, K7s:0.5, K6s:0.4, K5s:0.4, Q9s+, Q8s:0.5, J9s+, J8s:0.4, T8s+, 97s+, 86s:0.4, 87s, 76s, 65s:0.6, 54s:0.5, ATo+, A9o:0.5, A8o:0.3, A5o:0.3, KTo+, K9o:0.3, QJo, QTo:0.5, JTo:0.5',
+    note: 'SB 面对 BTN Open 用 3Bet-or-Fold，范围要宽，因为 BTN 开得很宽。' },
+  { kind: 'vsOpen', hero: 'BB', villain: 'UTG',
+    raise: 'QQ+, AKs, AKo, JJ:0.3, AQs:0.3, A5s:0.4, A4s:0.3, KQs:0.2',
+    call: 'JJ:0.7, TT-22, AQs:0.7, AJs-A6s, A5s:0.6, A4s:0.7, A3s, A2s, KQs:0.8, KJs-K6s, QJs-Q8s, JTs-J8s, T9s, T8s, 98s, 97s, 87s, 86s, 76s, 75s, 65s, 64s, 54s, AQo, AJo, ATo:0.5, KQo, KJo:0.5, QJo:0.3' },
+  { kind: 'vsOpen', hero: 'BB', villain: 'HJ',
+    raise: 'QQ+, AKs, AKo, JJ:0.5, TT:0.2, AQs:0.5, AJs:0.3, A5s:0.5, A4s:0.4, KQs:0.3, KJs:0.2, 76s:0.15, 65s:0.15, AQo:0.3',
+    call: 'JJ:0.5, TT:0.8, 99-22, AQs:0.5, AJs:0.7, ATs-A6s, A5s:0.5, A4s:0.6, A3s, A2s, KQs:0.7, KJs:0.8, KTs-K5s, QJs-Q7s, JTs-J7s, T9s-T7s, 98s-96s, 87s-85s, 76s:0.85, 75s, 65s:0.85, 64s, 54s, 53s:0.5, 43s:0.3, AQo:0.7, AJo, ATo, A9o:0.4, KQo, KJo, KTo:0.5, QJo, QTo:0.4, JTo:0.5' },
+  { kind: 'vsOpen', hero: 'BB', villain: 'CO',
+    raise: 'JJ+, TT:0.4, AKs, AQs, AJs:0.5, A5s:0.6, A4s:0.5, A3s:0.3, KQs:0.5, KJs:0.3, K9s:0.15, QJs:0.2, 65s:0.2, 54s:0.2, AKo, AQo:0.6, AJo:0.2',
+    call: 'TT:0.6, 99-22, AJs:0.5, ATs-A6s, A5s:0.4, A4s:0.5, A3s:0.7, A2s, KQs:0.5, KJs:0.7, KTs-K2s, K9s:0.85, QJs-Q5s, QJs:0.8, JTs-J6s, T9s-T6s, 98s-95s, 87s-84s, 76s-74s, 65s:0.8, 64s, 63s:0.5, 54s:0.8, 53s, 43s:0.5, AQo:0.4, AJo:0.8, ATo-A7o, A6o:0.4, A5o:0.5, KQo-K9o, QJo-Q9o, JTo, J9o, T9o, 98o:0.5' },
+  { kind: 'vsOpen', hero: 'BB', villain: 'BTN',
+    raise: 'TT+, 99:0.4, AKs, AQs, AJs, ATs:0.5, A5s:0.7, A4s:0.6, A3s:0.4, A2s:0.3, KQs, KJs:0.6, KTs:0.4, K9s:0.2, QJs:0.5, QTs:0.3, Q9s:0.15, JTs:0.4, J9s:0.2, T9s:0.2, 76s:0.2, 65s:0.25, 54s:0.25, AKo, AQo, AJo:0.5, ATo:0.25, KQo:0.5, KJo:0.2',
+    call: '99:0.6, 88-22, ATs:0.5, A9s-A6s, A5s:0.3, A4s:0.4, A3s:0.6, A2s:0.7, KJs:0.4, KTs:0.6, K9s:0.8, K8s-K2s, QJs:0.5, QTs:0.7, Q9s:0.85, Q8s-Q2s, JTs:0.6, J9s:0.8, J8s-J4s, T9s:0.8, T8s-T5s, 98s-95s, 87s-84s, 76s:0.8, 75s-73s, 65s:0.75, 64s, 63s, 54s:0.75, 53s, 52s:0.5, 43s, 42s:0.3, AJo:0.5, ATo:0.75, A9o-A2o, KQo:0.5, KJo:0.8, KTo-K5o, QJo-Q7o, JTo-J7o, T9o-T7o, 98o, 97o, 87o, 86o:0.5, 76o, 65o:0.5' },
+  { kind: 'vsOpen', hero: 'BB', villain: 'SB',
+    raise: '99+, 88:0.5, A9s+, A5s, A4s:0.7, A3s:0.5, KTs+, K9s:0.4, K5s:0.3, QTs+, Q6s:0.2, JTs:0.6, J7s:0.2, T9s:0.4, 98s:0.3, 87s:0.3, 76s:0.3, 65s:0.3, ATo+, A9o:0.3, KJo+, KTo:0.3, QJo:0.4',
+    call: '88:0.5, 77-22, A8s-A6s, A3s:0.5, A4s:0.3, A2s, K9s:0.6, K8s-K2s, K5s:0.7, Q9s-Q2s, Q6s:0.8, J9s-J2s, J7s:0.8, JTs:0.4, T9s:0.6, T8s-T3s, 98s:0.7, 97s-94s, 87s:0.7, 86s-84s, 76s:0.7, 75s-73s, 65s:0.7, 64s-62s, 54s, 53s, 52s, 43s, 42s, A9o:0.7, A8o-A2o, KTo:0.7, K9o-K4o, QJo:0.6, QTo-Q7o, JTo-J7o, T9o-T7o, 98o-96o, 87o-85o, 76o, 75o, 65o, 54o:0.5' },
+];
+
+const VS_3BET: RawSpot[] = [
+  { kind: 'vs3bet', hero: 'UTG',
+    raise: 'KK+, QQ:0.5, AKs, A5s:0.3, AKo:0.6',
+    call: 'QQ:0.5, JJ, TT, 99:0.5, 88:0.3, AQs, AJs:0.7, ATs:0.3, A4s:0.3, KQs, KJs:0.4, QJs:0.4, JTs:0.4, AKo:0.4, AQo:0.3' },
+  { kind: 'vs3bet', hero: 'HJ',
+    raise: 'KK+, QQ:0.5, AKs, A5s:0.4, A4s:0.2, AKo:0.7',
+    call: 'QQ:0.5, JJ-99, 88:0.5, AQs, AJs, ATs:0.5, A4s:0.4, KQs, KJs:0.6, QJs:0.6, JTs:0.6, T9s:0.3, AKo:0.3, AQo:0.4' },
+  { kind: 'vs3bet', hero: 'CO',
+    raise: 'KK+, QQ:0.6, AKs, AQs:0.2, A5s:0.5, A4s:0.4, KQs:0.1, AKo',
+    call: 'QQ:0.4, JJ-77, 66:0.5, AQs:0.8, AJs, ATs, A9s:0.4, A3s:0.3, KQs:0.9, KJs, KTs:0.6, QJs, QTs:0.5, JTs, T9s:0.7, 98s:0.5, 87s:0.3, AQo:0.7, AJo:0.3, KQo:0.3' },
+  { kind: 'vs3bet', hero: 'BTN',
+    raise: 'QQ+, JJ:0.3, AKs, AQs:0.3, A5s:0.6, A4s:0.5, A3s:0.3, K9s:0.2, AKo, AJo:0.15, KJo:0.1',
+    call: 'JJ:0.7, TT-55, 44:0.6, 33:0.5, 22:0.4, AQs:0.7, AJs-A6s, A2s:0.4, KQs-KTs, K9s:0.8, QJs-Q9s, JTs, J9s, T9s, T8s:0.7, 98s, 97s:0.5, 87s, 76s, 65s, 54s:0.6, AQo, AJo:0.7, ATo:0.4, KQo, KJo:0.5, QJo:0.3' },
+  { kind: 'vs3bet', hero: 'SB',
+    raise: 'QQ+, JJ:0.4, AKs, AQs:0.3, A5s:0.5, A4s:0.4, K5s:0.2, AKo',
+    call: 'JJ:0.6, TT-66, 55:0.5, AQs:0.7, AJs-A8s, KQs-KTs, QJs, QTs:0.6, JTs, T9s:0.7, 98s:0.5, 87s:0.3, AQo, AJo:0.5, KQo:0.6',
+    note: 'SB 被 BB 3Bet 后没有位置，跟注范围要比 BTN 紧得多。' },
+];
+
+const IP = (hero: Position, villain?: Position) =>
+  villain ? POSITIONS.indexOf(hero) > POSITIONS.indexOf(villain) && hero !== 'SB' && hero !== 'BB' : false;
+
+function build(r: RawSpot): Spot {
+  const base = { kind: r.kind, hero: r.hero, villain: r.villain, note: r.note, raise: parseRange(r.raise), call: parseRange(r.call ?? '') };
+  if (r.kind === 'rfi') {
+    return { ...base, id: `rfi-${r.hero}`, title: `${r.hero} Open（前面全部 Fold）`, raiseLabel: 'Raise', callLabel: 'Call',
+      sizing: r.hero === 'SB' ? 'Raise 到 3BB' : 'Raise 到 2.5BB' };
+  }
+  if (r.kind === 'vsOpen') {
+    return { ...base, id: `vs-${r.hero}-${r.villain}`, title: `${r.hero} 面对 ${r.villain} Open`, raiseLabel: '3Bet', callLabel: 'Call',
+      sizing: IP(r.hero, r.villain) ? '3Bet 到约 3 倍（7.5BB）' : r.hero === 'BB' && r.villain === 'SB' ? '3Bet 到约 3 倍（9BB）' : '3Bet 到约 4 倍（10–11BB）' };
+  }
+  return { ...base, id: `3b-${r.hero}`, title: `${r.hero} Open 后被 3Bet`, raiseLabel: '4Bet', callLabel: 'Call',
+    sizing: '4Bet 到约 2.2 倍；被后位 3Bet（你有位置）时可以略宽地 Call，被盲注 3Bet 时同样适用' };
+}
+
+export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET].map(build);
+export const SPOT_BY_ID = new Map(SPOTS.map((s) => [s.id, s]));
+
+// ---------------- Live game lookup ----------------
+
+export type SpotLookup = { spot: Spot; caveat?: string } | { spot: null; reason: string };
+
+/** Which chart applies to the hero (seat 0) right now, preflop. */
+export function spotForGame(g: GameState, heroSeat = 0): SpotLookup {
+  const n = g.players.length;
+  if (n !== 6) return { spot: null, reason: '范围表只适用于 6 人桌。' };
+  const hero = positionName(heroSeat, g.button, n) as Position;
+  const pre = g.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
+  const raises = pre.filter((a) => a.type === 'raise' || a.type === 'bet');
+  const stackBB = g.players[heroSeat].stackStart / g.bb;
+  const deep = Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
+  const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' ') || undefined;
+
+  if (raises.length === 0) {
+    if (pre.some((a) => a.type === 'call')) return { spot: null, reason: '前面有人 Limp，标准范围表不覆盖。一般用 Open 范围的前半部分 Raise（约多加 1BB/每个 Limper）。' };
+    if (hero === 'BB') return { spot: null, reason: '没人加注，你可以免费 Check 看 Flop。' };
+    return { spot: SPOT_BY_ID.get(`rfi-${hero}`)!, caveat: deep };
+  }
+  if (raises.length === 1) {
+    const opener = positionName(raises[0].seat, g.button, n) as Position;
+    const spot = SPOT_BY_ID.get(`vs-${hero}-${opener}`);
+    if (!spot) return { spot: null, reason: '这个位置组合没有范围表。' };
+    const firstRaiseIdx = pre.indexOf(raises[0]);
+    const limpers = pre.slice(0, firstRaiseIdx).some((a) => a.type === 'call');
+    const callers = pre.slice(firstRaiseIdx + 1).filter((a) => a.type === 'call').length;
+    const openTo = raises[0].to ?? 0;
+    const big = openTo / g.bb > 4 ? `对手 Open 到 ${(openTo / g.bb).toFixed(1)}BB，比标准大，应该更紧一些。` : undefined;
+    return {
+      spot,
+      caveat: join(
+        callers ? `已经有 ${callers} 人跟注（Squeeze 场景）：3Bet 要更大，Call 的范围要更紧。` : undefined,
+        limpers ? '前面有人 Limp，范围仅供参考。' : undefined,
+        big, deep,
+      ),
+    };
+  }
+  if (raises.length === 2 && raises[0].seat === heroSeat) {
+    const spot = SPOT_BY_ID.get(`3b-${hero}`);
+    if (!spot) return { spot: null, reason: '这个位置没有范围表。' };
+    const tb = positionName(raises[1].seat, g.button, n);
+    return { spot, caveat: join(`3Bet 来自 ${tb}。`, deep) };
+  }
+  return { spot: null, reason: '4Bet 及以上的底池，范围表不覆盖。这时通常只继续 QQ+、AK 这类强牌。' };
+}

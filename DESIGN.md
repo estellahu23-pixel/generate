@@ -51,6 +51,15 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
   - Folded seats fade to 45%.
   - A winner's hand name turns green; losing hand names stay muted.
 
+### Range charts (GTO 范围)
+- **Grid:** a 13×13 grid with square cells, suited hands in the upper-right half and offsuit hands in the lower-left.
+- **Fill:** each cell is a left-to-right split in proportion to the frequencies: raise uses cobalt `--range-raise`, call uses sky `--range-call`, and fold uses surface-2. A halo in the colour behind the label keeps mixed cells readable.
+- **Colour is never the only signal:**
+  - each cell has a title and an aria-label giving the exact frequencies
+  - the side panel shows the numbers
+  - the legend lists the totals
+- **Hint panel:** shows the chart for the current spot (a FreqBar plus the action in plain words) and links to the full chart with the hand selected.
+
 ## Motion
 - Timing: 120ms / 200ms, ease-out.
 - New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
@@ -92,4 +101,5 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the GTO range-chart page and the chart-based preflop hint, plus the range-raise, range-call and range-fold tokens.
 - **2026-12-04:** first version of the "Ice Deck" redesign, replacing the dark green felt.
