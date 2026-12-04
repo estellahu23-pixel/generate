@@ -40,7 +40,7 @@ export const STAGES: Stage[] = [
     id: 'open', title: '翻前：开池范围',
     why: '前面没人入池时 Open 什么牌，是最常出现、也最容易提升的决定。',
     reqs: [
-      READ('起手牌和范围表、Open 开池', 'p-basics', 'p-open'),
+      READ('起手牌和范围表、位置、Open 开池', 'p-basics', 'p-position', 'p-open'),
       { kind: 'acc', label: '范围练习：Open 开池', keys: [R('rfi')], n: 50, acc: 0.85 },
       { kind: 'hands', label: '在牌桌打 50 手', n: 50 },
     ],

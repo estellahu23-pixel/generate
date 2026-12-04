@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added a position chapter to the preflop guide with two drawings: an SVG table (ice felt, seats tinted by group: early surface, middle sky, late cobalt, blinds surface-2, a D chip by the button) and an order strip for preflop and postflop with the last actor in cobalt.
 - 2026-12-04: the rules page is now split into three tabs (基础规则, 翻前基础, 翻后基础). The guide tabs show one chapter at a time beside a sticky chapter list (read chapters get a green check disc, the open one an accent-soft row), with a previous/next pager; on phones the list collapses into a 目录 toggle. Learning-path stages start with a 先读讲解 requirement.
 - 2026-12-04: added an 8-chapter preflop guide to the rules page, ahead of the postflop guide, with the same chapter layout; the table of contents gained a 翻前基础 row. Range drill cards link to their chapter.
 - 2026-12-04: the rules page gained a table of contents and an 8-chapter postflop guide (numbered chapter heads with a soft accent disc, blocks split by hairlines, compact tables, accent-soft example boxes with small cards, a 练这一章 chip row). Postflop question cards link to their chapter.

@@ -13,6 +13,8 @@ export interface GuideBlock {
   table?: { head: string[]; rows: string[][] };
   /** Paragraphs shown after the list or table. */
   after?: string[];
+  /** A drawing: a 6- or 9-handed table, or the order of action. */
+  diagram?: 'seats6' | 'seats9' | 'order6';
   /** A worked example, optionally with cards to show (hero | board). */
   example?: { text: string; hero?: string; board?: string };
 }
