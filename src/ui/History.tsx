@@ -155,6 +155,7 @@ export default function History({ version, onChange, onOpenEquity, onOpenRange }
       {!shown.length ? (
         <div className="muted empty-list">{source === 'manual' ? '还没有录入实战手牌。点右上角「+ 录入实战手牌」，把线下打的牌记下来。' : '还没有手牌记录。去「牌桌」打几手，每手牌都会自动保存到这里；线下打的牌可以点「+ 录入实战手牌」。'}</div>
       ) : (
+        <div className="hand-list-wrap">
         <table className="hand-list">
           <thead>
             <tr><th>时间</th><th>位置</th><th>手牌</th><th>公共牌</th><th>结果</th><th></th></tr>
@@ -179,6 +180,7 @@ export default function History({ version, onChange, onOpenEquity, onOpenRange }
             })}
           </tbody>
         </table>
+        </div>
       )}
       </>}
     </div>

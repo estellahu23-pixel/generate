@@ -308,6 +308,17 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 .hand-list tbody tr { cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
 .hand-list tbody tr:hover { background: var(--surface-2); }
 .hand-list .card { animation: none; }
+/* The list scrolls on its own if it is ever wider than the screen; the page never does. */
+.hand-list-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--r-lg); }
+@media (max-width: 640px) {
+  .hand-list th:first-child, .hand-list td:first-child { display: none; }
+  .hand-list th, .hand-list td { padding-left: 8px; padding-right: 8px; }
+  .hand-list th, .hand-list td { padding-left: 6px; padding-right: 6px; }
+  .hand-list .cards-cell { gap: 1px; }
+  .hand-list td:nth-child(5) { font-size: var(--fs-sm); white-space: nowrap; }
+  .hand-list .flags { white-space: normal; font-size: var(--fs-xs); }
+  .hand-list .flags > span { display: block; }
+}
 .note-flag { font-size: var(--fs-xs); color: var(--accent); }
 .cards-cell { display: flex; gap: 3px; }
 .empty-list { padding: var(--s7); text-align: center; background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--r-lg); }
@@ -497,7 +508,9 @@ button.link:hover:not(:disabled) { text-decoration: underline; text-underline-of
   .seg-group button { flex: 1; padding: 5px 6px; }
   .range-legend .muted { margin-left: 0; }
   .kind-groups, .kind-groups .picker { width: 100%; }
-  .kind-groups .picker-label { min-width: 5.5em; }
+  /* Label above its tabs, so a four-tab group gets the full width. */
+  .kind-groups .picker { flex-direction: column; align-items: stretch; gap: var(--s1); }
+  .kind-groups .seg-group button { min-width: 0; padding: 5px 4px; }
 }
 
 /* ---------- Range drill ---------- */
@@ -584,8 +597,8 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .link.remove { margin-left: auto; color: var(--muted); font-weight: 500; }
 .eq-cards { display: flex; align-items: center; gap: var(--s2); }
 .eq-random { font-size: var(--fs-sm); margin-left: var(--s2); }
-.eq-range { display: grid; gap: var(--s2); }
-.eq-range select { max-width: 100%; }
+.eq-range { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.eq-range select { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .eq-range textarea { width: 100%; min-height: 0; resize: vertical; font-size: var(--fs-sm); line-height: 1.5; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); }
 .eq-combos { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .eq-result { grid-area: result; align-self: center; text-align: right; }
