@@ -281,6 +281,18 @@ async function once() {
   throw new SyncError('busy');
 }
 
+/** True if the server already holds data for this code (false: a typo, or nothing uploaded yet). Null if it can't tell. */
+export async function codeHasData(code: string): Promise<boolean | null> {
+  try {
+    const { id } = await keysFor(code);
+    const res = await fetch(`./api/sync/${id}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return ((await res.json()).rev ?? 0) > 0;
+  } catch {
+    return null;
+  }
+}
+
 /** Turn sync on with a code (new or from another device) and sync right away. */
 export async function enable(code: string): Promise<void> {
   localStorage.setItem(CFG_KEY, JSON.stringify({ code }));

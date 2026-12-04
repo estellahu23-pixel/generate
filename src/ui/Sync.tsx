@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  codeFromHash, disable, enable, getState, joinLink, loadCfg, localSummary, newCode, parseCode, subscribe, syncNow,
+  codeFromHash, codeHasData, disable, enable, getState, joinLink, loadCfg, localSummary, newCode, parseCode, subscribe, syncNow,
 } from '../sync/sync';
 
 const LABEL = { off: '同步', syncing: '同步中…', ok: '已同步', error: '同步出错' } as const;
@@ -142,10 +142,13 @@ function Join({ prefill, onBack }: { prefill: string | null; onBack: () => void 
   const [text, setText] = useState(prefill ?? '');
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [empty, setEmpty] = useState<string | null>(null); // code that has nothing on the server yet
   const submit = async () => {
     const c = parseCode(text);
     if (!c) { setBad(true); return; }
     setBusy(true);
+    // A code with no data behind it is usually a typo: one wrong letter is still a valid code.
+    if (empty !== c && (await codeHasData(c)) === false) { setEmpty(c); setBusy(false); return; }
     await enable(c);
     setBusy(false);
   };
@@ -156,7 +159,7 @@ function Join({ prefill, onBack }: { prefill: string | null; onBack: () => void 
         id="sync-code-input"
         className="sync-input"
         value={text}
-        onChange={(e) => { setText(e.target.value); setBad(false); }}
+        onChange={(e) => { setText(e.target.value); setBad(false); setEmpty(null); }}
         placeholder="XXXX-XXXX-XXXX-XXXX"
         autoComplete="off"
         autoCapitalize="characters"
@@ -164,11 +167,15 @@ function Join({ prefill, onBack }: { prefill: string | null; onBack: () => void 
         aria-invalid={bad}
         aria-describedby="sync-code-help"
       />
-      <p id="sync-code-help" className={bad ? 'sync-error' : 'muted'}>
-        {bad ? '同步码是 16 位字母和数字，请检查一下。' : '这台设备上已有的记录会和另一台的合并，不会丢。'}
+      <p id="sync-code-help" className={bad || empty ? 'sync-error' : 'muted'}>
+        {bad
+          ? '同步码是 16 位字母和数字，请检查一下。'
+          : empty
+            ? '服务器上没有这个同步码的记录，可能输错了一个字母（比如 X 和 K）。请和另一台设备上的码逐个对一下，或者用「复制加入链接」免得手打。确定没错的话再点一次「连接」。'
+            : '这台设备上已有的记录会和另一台的合并，不会丢。'}
       </p>
       <div className="sync-actions">
-        <button className="primary" type="submit" disabled={busy || !text.trim()}>{busy ? '连接中…' : '连接'}</button>
+        <button className="primary" type="submit" disabled={busy || !text.trim()}>{busy ? '连接中…' : empty ? '确定没错，连接' : '连接'}</button>
         <button type="button" onClick={onBack}>返回</button>
       </div>
     </form>
