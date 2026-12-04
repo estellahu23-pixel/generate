@@ -1,3 +1,5 @@
+import { GUIDE } from '../learn/postflop-guide';
+import { PRE_GUIDE } from '../learn/preflop-guide';
 import { KEY_NAMES } from './daily';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildDailyPlan } from './daily';
@@ -89,7 +91,9 @@ describe('learning path', () => {
   it('moves on once every milestone of a stage is met', () => {
     const log: LogEntry[] = [];
     for (const k of ['post:showdown', 'post:nuts']) for (let i = 0; i < 20; i++) log.push({ t: i, k, ok: 1 });
-    const p = evaluatePath({ ...empty, log, visited: new Set(['rules']) });
+    const notRead = evaluatePath({ ...empty, log, visited: new Set(['rules']) });
+    expect(notRead.stages[0].done).toBe(false); // the guide chapters are part of the stage
+    const p = evaluatePath({ ...empty, log, visited: new Set(['rules', 'guide:g-basics', 'guide:g-read']) });
     expect(p.stages[0].done).toBe(true);
     expect(p.current).toBe(1);
     expect(focusKeys(p)).toEqual(['range:rfi']);
@@ -97,7 +101,7 @@ describe('learning path', () => {
 
   it('volume without accuracy is not enough', () => {
     const log: LogEntry[] = Array.from({ length: 20 }, (_, i) => ({ t: i, k: 'post:showdown', ok: (i % 2) as 0 | 1 }));
-    const s = evaluatePath({ ...empty, log }).stages[0].reqs[1];
+    const s = evaluatePath({ ...empty, log }).stages[0].reqs.find((r) => r.req.kind === 'acc')!;
     expect(s.done).toBe(false);
     expect(s.frac).toBeGreaterThan(0.5);
     expect(s.frac).toBeLessThan(1);
@@ -112,12 +116,22 @@ describe('learning path', () => {
     expect(doneAll.findIndex((s) => !s.done && !s.stage.optional)).toBe(-1);
     const tight = evaluatePath({ ...empty, rates: { open: { n: 50, actual: 20, expected: 30 }, defend: { n: 40, actual: 36, expected: 40 } } })
       .stages.find((s) => s.stage.id === 'tight')!;
-    expect(tight.reqs[0].done).toBe(false); // 67% of the chart: too tight
-    expect(tight.reqs[1].done).toBe(true); // 90%
+    const rates = tight.reqs.filter((r) => r.req.kind === 'rate');
+    expect(rates[0].done).toBe(false); // 67% of the chart: too tight
+    expect(rates[1].done).toBe(true); // 90%
   });
 
   it('every drill key in the path has a name for the daily plan', () => {
     for (const s of STAGES) for (const r of s.reqs) if (r.kind === 'acc') for (const k of r.keys) expect(KEY_NAMES[k], k).toBeTruthy();
+  });
+
+  it('reads guide chapters that exist, counting partial progress', () => {
+    const ids = new Set([...GUIDE, ...PRE_GUIDE].map((c) => c.id));
+    for (const st of STAGES) for (const r of st.reqs) if (r.kind === 'read') for (const id of r.chapters) expect(ids.has(id), id).toBe(true);
+    const defend = evaluatePath({ ...empty, visited: new Set(['guide:p-vsopen']) }).stages.find((s) => s.stage.id === 'defend')!;
+    const read = defend.reqs.find((r) => r.req.kind === 'read')!;
+    expect(read.done).toBe(false);
+    expect(read.frac).toBe(0.5);
   });
 
   it('has a sane shape', () => {

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { parseCards } from '../engine/cards';
 import { GLOSSARY, GUIDE, GuideBlock, GuideChapter } from '../learn/postflop-guide';
 import { PRE_GUIDE, PreChapter } from '../learn/preflop-guide';
@@ -8,6 +8,7 @@ import type { RangeFocus } from './Ranges';
 import { PTYPES } from '../postflop/drills';
 import { CardView } from './common';
 import { focusPostflop } from './Postflop';
+import { loadVisited, markVisited } from './Today';
 
 const RANKINGS: [string, string, string][] = [
   ['皇家同花顺 Royal Flush', 'As Ks Qs Js Ts', '同一花色的 A-K-Q-J-10，最大的牌型'],
@@ -38,42 +39,127 @@ const TERMS: [string, string][] = [
   ['TAG / LAG / Nit / Station / Fish', '紧凶 / 松凶 / 紧弱 / 跟注站 / 新手，是常见的对手类型，也是牌桌上 AI 的风格标签。'],
 ];
 
-const BASICS: [string, string][] = [['r-rank', '牌型大小'], ['r-flow', '一手牌的流程'], ['r-terms', '常用术语'], ['r-tips', '新手建议']];
+type Sec = 'rules' | 'pre' | 'post';
+interface Entry { id: string; title: string; no?: number }
+
+const PRE_ENTRIES: Entry[] = PRE_GUIDE.map((c, i) => ({ id: c.id, title: c.title, no: i + 1 }));
+const POST_ENTRIES: Entry[] = [...GUIDE.map((c, i) => ({ id: c.id, title: c.title, no: i + 1 })), { id: 'g-words', title: '翻后术语' }];
+const SECS: [Sec, string][] = [['rules', '基础规则'], ['pre', '翻前基础'], ['post', '翻后基础']];
+const INTRO: Record<'pre' | 'post', string> = {
+  pre: '按「GTO 范围」里范围表的顺序：先认识起手牌和范围表，再学开池、面对 Open、面对 3Bet，然后是盲注对抗、线下现金局和短筹码。',
+  post: '按「翻后训练」的题目顺序：先学读牌，再学算数，然后是范围、翻牌、转牌、河牌。建议读一章、练一章。',
+};
+
+const secOf = (id: string): Sec => (PRE_ENTRIES.some((e) => e.id === id) ? 'pre' : POST_ENTRIES.some((e) => e.id === id) ? 'post' : 'rules');
+
+const VIEW_KEY = 'poker.rulesView.v1';
+interface View { sec: Sec; pre: string; post: string }
+function loadView(): View {
+  const d: View = { sec: 'rules', pre: PRE_ENTRIES[0].id, post: POST_ENTRIES[0].id };
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null');
+    if (v && SECS.some(([x]) => x === v.sec)) {
+      return { sec: v.sec, pre: secOf(v.pre) === 'pre' ? v.pre : d.pre, post: secOf(v.post) === 'post' ? v.post : d.post };
+    }
+  } catch { /* ignore */ }
+  return d;
+}
 
 export default function Rules({ at, onPractice, onOpenRange }: {
   at: { id: string; n: number } | null;
   onPractice: () => void;
   onOpenRange: (f: RangeFocus) => void;
 }) {
+  const [view, setView] = useState<View>(loadView);
+  const [read, setRead] = useState(loadVisited);
+  const [tocOpen, setTocOpen] = useState(false);
+  useEffect(() => localStorage.setItem(VIEW_KEY, JSON.stringify(view)), [view]);
+
+  // Jump from a drill question or the learning path.
   useEffect(() => {
     if (!at) return;
-    // After the app's own scroll-to-top for the tab change.
-    const t = setTimeout(() => document.getElementById(at.id)?.scrollIntoView({ block: 'start' }), 0);
-    return () => clearTimeout(t);
+    const sec = secOf(at.id);
+    setView((v) => (sec === 'pre' ? { ...v, sec, pre: at.id } : sec === 'post' ? { ...v, sec, post: at.id } : { ...v, sec }));
+    if (sec === 'rules') {
+      const t = setTimeout(() => document.getElementById(at.id)?.scrollIntoView({ block: 'start' }), 0);
+      return () => clearTimeout(t);
+    }
   }, [at?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
-    <div className="rules">
-      <nav className="panel rules-nav" aria-label="目录">
-        <div className="rules-nav-group">
-          <span className="picker-label">基础</span>
-          <div className="rules-nav-links">{BASICS.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</div>
-        </div>
-        <div className="rules-nav-group">
-          <span className="picker-label">翻前基础</span>
-          <ol className="rules-nav-links">
-            {PRE_GUIDE.map((c) => <li key={c.id}><a href={`#${c.id}`}>{c.title}</a></li>)}
-          </ol>
-        </div>
-        <div className="rules-nav-group">
-          <span className="picker-label">翻后基础</span>
-          <ol className="rules-nav-links">
-            {GUIDE.map((c) => <li key={c.id}><a href={`#${c.id}`}>{c.title}</a></li>)}
-            <li className="plain"><a href="#g-words">翻后术语</a></li>
-          </ol>
-        </div>
-      </nav>
+  const current = view.sec === 'pre' ? view.pre : view.sec === 'post' ? view.post : null;
+  useEffect(() => {
+    if (!current) return;
+    markVisited(`guide:${current}`);
+    setRead(loadVisited());
+  }, [current]);
 
+  const open = (id: string) => {
+    const sec = secOf(id);
+    setView((v) => ({ ...v, sec, [sec]: id }));
+    setTocOpen(false);
+    window.scrollTo(0, 0);
+  };
+
+  const entries = view.sec === 'pre' ? PRE_ENTRIES : POST_ENTRIES;
+  const idx = entries.findIndex((e) => e.id === current);
+  const cur = entries[idx];
+  const prev = entries[idx - 1], next = entries[idx + 1];
+  const readCount = entries.filter((e) => e.no && read.has(`guide:${e.id}`)).length;
+  const numbered = entries.filter((e) => e.no).length;
+
+  return (
+    <div className={`rules ${view.sec === 'rules' ? '' : 'wide'}`}>
+      <div className="seg-group mode-switch rules-tabs" role="tablist" aria-label="分类">
+        {SECS.map(([id, name]) => (
+          <button key={id} role="tab" aria-selected={view.sec === id} className={view.sec === id ? 'active' : ''}
+            onClick={() => { setView((v) => ({ ...v, sec: id })); setTocOpen(false); }}>{name}</button>
+        ))}
+      </div>
+
+      {view.sec === 'rules' ? <BasicRules /> : (
+        <div className="guide-layout">
+          <aside className="panel guide-toc">
+            <button className="guide-toc-toggle" aria-expanded={tocOpen} onClick={() => setTocOpen(!tocOpen)}>
+              <span>目录 · {cur.no ? `第 ${cur.no} 章` : cur.title}</span>
+              <span className="muted">{readCount} / {numbered} 已读 {tocOpen ? '▴' : '▾'}</span>
+            </button>
+            <div className={`guide-toc-body ${tocOpen ? 'open' : ''}`}>
+              <p className="muted guide-toc-intro">{INTRO[view.sec]}</p>
+              <ol className="guide-toc-list">
+                {entries.map((e) => {
+                  const done = !!e.no && read.has(`guide:${e.id}`);
+                  return (
+                    <li key={e.id}>
+                      <button className={e.id === current ? 'active' : ''} aria-current={e.id === current ? 'page' : undefined} onClick={() => open(e.id)}>
+                        <span className={`toc-no ${done ? 'done' : ''}`} aria-label={done ? '已读' : undefined}>{done ? '✓' : e.no ?? '·'}</span>
+                        <span>{e.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="muted guide-toc-foot">{readCount} / {numbered} 章已读</p>
+            </div>
+          </aside>
+
+          <div className="guide-main">
+            {current === 'g-words' ? <Glossary /> : view.sec === 'pre'
+              ? (() => { const i = PRE_GUIDE.findIndex((c) => c.id === current); return <PreflopChapter c={PRE_GUIDE[i]} no={i + 1} onOpenRange={onOpenRange} />; })()
+              : (() => { const i = GUIDE.findIndex((c) => c.id === current); return <Chapter c={GUIDE[i]} no={i + 1} onPractice={onPractice} />; })()}
+            <div className="guide-pager">
+              {prev ? <button onClick={() => open(prev.id)}><span className="muted">上一章</span>{prev.title}</button> : <span />}
+              {next ? <button className="next" onClick={() => open(next.id)}><span className="muted">下一章</span>{next.title}</button> : <span />}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BasicRules() {
+  return (
+    <>
       <section className="panel" id="r-rank">
         <h2>牌型大小（从大到小）</h2>
         <div className="rank-list">
@@ -125,36 +211,20 @@ export default function Rules({ at, onPractice, onOpenRange }: {
           <li>每打一段时间去「手牌记录」看 VPIP / PFR 和各位置盈亏，找自己的漏洞。</li>
         </ul>
       </section>
+    </>
+  );
+}
 
-      <section className="panel guide-intro">
-        <h2>翻前基础</h2>
-        <p>
-          这一部分按「GTO 范围」里范围表的顺序写：先认识起手牌和范围表，再学开池、面对 Open、面对 3Bet，然后是盲注对抗、线下现金局和短筹码。
-          每章后面可以直接打开对应的范围表，或者去练这一章的题。
-        </p>
-      </section>
-
-      {PRE_GUIDE.map((c, i) => <PreflopChapter key={c.id} c={c} no={i + 1} onOpenRange={onOpenRange} />)}
-
-      <section className="panel guide-intro">
-        <h2>翻后基础</h2>
-        <p>
-          这一部分按「翻后训练」的题目顺序写：先学读牌，再学算数，然后是范围、翻牌、转牌、河牌。每章后面都有按钮，可以直接去练这一章的题。
-          建议一次读一章、练一章，不用一口气读完。
-        </p>
-      </section>
-
-      {GUIDE.map((c, i) => <Chapter key={c.id} c={c} no={i + 1} onPractice={onPractice} />)}
-
-      <section className="panel" id="g-words">
-        <h2>翻后术语</h2>
-        <dl className="terms">
-          {GLOSSARY.map(([t, d]) => (
-            <div key={t}><dt>{t}</dt><dd>{d}</dd></div>
-          ))}
-        </dl>
-      </section>
-    </div>
+function Glossary() {
+  return (
+    <section className="panel" id="g-words">
+      <h2>翻后术语</h2>
+      <dl className="terms">
+        {GLOSSARY.map(([t, d]) => (
+          <div key={t}><dt>{t}</dt><dd>{d}</dd></div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

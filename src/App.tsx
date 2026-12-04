@@ -81,7 +81,7 @@ export default function App() {
       <main>
         {/* Keep the table mounted so a hand in progress survives switching tabs. */}
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
-        {tab === 'today' && <Today onGo={setTab} />}
+        {tab === 'today' && <Today onGo={setTab} onLearn={openGuide} />}
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
         {tab === 'opponents' && <Opponents />}
         {tab === 'ranges' && <Ranges focus={focus} onLearn={openGuide} />}

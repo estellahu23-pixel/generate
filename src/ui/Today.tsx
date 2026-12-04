@@ -19,7 +19,7 @@ export function markVisited(page: string) {
   v.add(page);
   localStorage.setItem(VISITED_KEY, JSON.stringify([...v]));
 }
-const loadVisited = () => new Set<string>(JSON.parse(localStorage.getItem(VISITED_KEY) || '[]'));
+export const loadVisited = () => new Set<string>(JSON.parse(localStorage.getItem(VISITED_KEY) || '[]'));
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const WHY: Record<Slot['why'], string> = { review: '复习', focus: '当前阶段', leak: '你的漏洞', mix: '综合' };
@@ -38,7 +38,7 @@ function recentCoach(n: number) {
   return { count, ok };
 }
 
-export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
+export default function Today({ onGo, onLearn }: { onGo: (t: GoTab) => void; onLearn: (id: string) => void }) {
   const [session, setSessionState] = useState<Session | null>(loadSession);
   const [goal, setGoal] = useState(loadGoal);
   const [tick, setTick] = useState(0);
@@ -92,7 +92,8 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
     else if (r.kind === 'hands' || r.kind === 'coach' || r.kind === 'rate') onGo('play');
     else if (r.kind === 'manual') onGo('history');
     else if (r.kind === 'notes') onGo('opponents');
-    else onGo('rules');
+    else if (r.kind === 'read') onLearn(r.chapters.find((id) => !loadVisited().has(`guide:${id}`)) ?? r.chapters[0]);
+    else onLearn('r-rank');
   };
 
   return (
@@ -179,7 +180,7 @@ export default function Today({ onGo }: { onGo: (t: GoTab) => void }) {
                           <span className="req-text muted">{r.text}</span>
                         </div>
                         <div className="meter sm"><div className="meter-fill" style={{ width: `${r.frac * 100}%` }} /></div>
-                        {!r.done && <button className="link" onClick={() => goTo(r.req)}>{r.req.kind === 'acc' ? '去练' : r.req.kind === 'visit' ? '去读' : r.req.kind === 'manual' ? '去录入' : r.req.kind === 'notes' ? '去记' : '去打'}</button>}
+                        {!r.done && <button className="link" onClick={() => goTo(r.req)}>{r.req.kind === 'acc' ? '去练' : r.req.kind === 'visit' || r.req.kind === 'read' ? '去读' : r.req.kind === 'manual' ? '去录入' : r.req.kind === 'notes' ? '去记' : '去打'}</button>}
                       </li>
                     ))}
                   </ul>

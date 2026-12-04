@@ -10,6 +10,8 @@ export type Req =
   | { kind: 'hands'; label: string; n: number }
   | { kind: 'coach'; label: string; n: number; acc: number }
   | { kind: 'visit'; label: string; page: 'rules' }
+  /** Guide chapters (規則與術語) to open at least once. */
+  | { kind: 'read'; label: string; chapters: string[] }
   /** Actual vs chart rate from the coach report: at least `min` of what the chart plays, over `n` spots. */
   | { kind: 'rate'; label: string; family: RateFamily; n: number; min: number }
   | { kind: 'manual'; label: string; n: number }
@@ -21,6 +23,7 @@ export type RateFamily = 'open' | 'defend';
 export interface Stage { id: string; title: string; why: string; reqs: Req[]; optional?: boolean }
 
 const R = (k: string) => `range:${k}`, P = (k: string) => `post:${k}`;
+const READ = (label: string, ...chapters: string[]): Req => ({ kind: 'read', label: `先读讲解：${label}`, chapters });
 
 export const STAGES: Stage[] = [
   {
@@ -28,6 +31,7 @@ export const STAGES: Stage[] = [
     why: '先确保看牌不出错：谁赢、踢脚、牌面上最大的牌是什么。',
     reqs: [
       { kind: 'visit', label: '读一遍「规则与术语」', page: 'rules' },
+      READ('翻后的基本词、读牌', 'g-basics', 'g-read'),
       { kind: 'acc', label: '谁赢', keys: [P('showdown')], n: 20, acc: 0.85 },
       { kind: 'acc', label: '找 Nuts', keys: [P('nuts')], n: 20, acc: 0.8 },
     ],
@@ -36,6 +40,7 @@ export const STAGES: Stage[] = [
     id: 'open', title: '翻前：开池范围',
     why: '前面没人入池时 Open 什么牌，是最常出现、也最容易提升的决定。',
     reqs: [
+      READ('起手牌和范围表、Open 开池', 'p-basics', 'p-open'),
       { kind: 'acc', label: '范围练习：Open 开池', keys: [R('rfi')], n: 50, acc: 0.85 },
       { kind: 'hands', label: '在牌桌打 50 手', n: 50 },
     ],
@@ -44,6 +49,7 @@ export const STAGES: Stage[] = [
     id: 'live', title: '线下：满桌和 Limp',
     why: '线下现金局大多是 9 人桌，前面常有人 Limp。满桌的前位要更紧；面对 Limp 用 Iso Raise 隔离弱牌，是线下最赚钱的打法之一。',
     reqs: [
+      READ('线下现金局', 'p-live'),
       { kind: 'acc', label: '范围练习：9 人桌 Open', keys: [R('rfi9')], n: 40, acc: 0.85 },
       { kind: 'acc', label: '范围练习：面对 Limp', keys: [R('iso')], n: 40, acc: 0.8 },
     ],
@@ -52,6 +58,7 @@ export const STAGES: Stage[] = [
     id: 'math', title: '基础数学和胜率直觉',
     why: 'Pot Odds、MDF 和 2/4 法则是翻牌后所有决定的底子；常见对抗的胜率（对子对高张、被压制的牌）要做到不用算就知道。',
     reqs: [
+      READ('算数', 'g-math'),
       { kind: 'acc', label: '胜率直觉', keys: [P('equity')], n: 30, acc: 0.8 },
       { kind: 'acc', label: 'Pot Odds', keys: [P('potodds')], n: 20, acc: 0.9 },
       { kind: 'acc', label: '2/4 法则', keys: [P('rule24')], n: 20, acc: 0.9 },
@@ -63,6 +70,7 @@ export const STAGES: Stage[] = [
     id: 'defend', title: '翻前：面对加注',
     why: '面对 Open 和 3Bet 时跟、加还是弃，决定了你多少时候带着劣势进翻牌。',
     reqs: [
+      READ('面对 Open、面对 3Bet', 'p-vsopen', 'p-vs3bet'),
       { kind: 'acc', label: '范围练习：面对 Open', keys: [R('vsOpen')], n: 60, acc: 0.8 },
       { kind: 'acc', label: '范围练习：面对 3Bet', keys: [R('vs3bet')], n: 40, acc: 0.8 },
     ],
@@ -71,6 +79,7 @@ export const STAGES: Stage[] = [
     id: 'bvb', title: '翻前：盲注对抗',
     why: '前面都弃牌、只剩两个盲注时，范围要比平时宽得多；SB 可以 Limp，BB 面对 Limp 永远不弃牌。',
     reqs: [
+      READ('盲注对抗', 'p-bvb'),
       { kind: 'acc', label: '范围练习：盲注对抗', keys: [R('bvb')], n: 40, acc: 0.8 },
     ],
   },
@@ -78,6 +87,7 @@ export const STAGES: Stage[] = [
     id: 'flop', title: '翻牌：C-bet 和面对 C-bet',
     why: '翻牌是翻后第一个决定：加注的人要不要继续下注、下多大；跟注的人面对下注该弃、跟还是加。先看懂牌面上谁有优势，再按自己的牌决定。',
     reqs: [
+      READ('范围思维、翻牌', 'g-range', 'g-flop'),
       { kind: 'acc', label: '牌面优势', keys: [P('board')], n: 30, acc: 0.75 },
       { kind: 'acc', label: '翻牌 C-bet', keys: [P('cbet')], n: 40, acc: 0.75 },
       { kind: 'acc', label: '面对 C-bet', keys: [P('vscbet')], n: 40, acc: 0.75 },
@@ -87,6 +97,7 @@ export const STAGES: Stage[] = [
     id: 'turn', title: '转牌：第二枪',
     why: '翻牌下注被跟注后，转牌是继续开第二枪还是放弃？要看两件事：这张转牌帮谁（高张多半帮加注的人，成同花、成顺多半帮跟注的人），以及你的牌对他跟注范围还有多少胜率。',
     reqs: [
+      READ('转牌', 'g-turn'),
       { kind: 'acc', label: '转牌好坏', keys: [P('turncard')], n: 30, acc: 0.75 },
       { kind: 'acc', label: '转牌第二枪', keys: [P('barrel')], n: 40, acc: 0.75 },
       { kind: 'acc', label: '面对第二枪', keys: [P('vsbarrel')], n: 40, acc: 0.75 },
@@ -96,6 +107,7 @@ export const STAGES: Stage[] = [
     id: 'river', title: '河牌：价值下注和诈唬',
     why: '会数 Outs 才知道听牌值多少；河牌要敢用中等牌拿薄价值、对跟注站下大注，诈唬的比例也要有数。',
     reqs: [
+      READ('河牌', 'g-river'),
       { kind: 'acc', label: '数 Outs', keys: [P('outs')], n: 30, acc: 0.75 },
       { kind: 'acc', label: '河牌下注尺寸', keys: [P('riversize')], n: 40, acc: 0.75 },
       { kind: 'acc', label: '诈唬比例', keys: [P('bluff')], n: 20, acc: 0.85 },
@@ -105,6 +117,7 @@ export const STAGES: Stage[] = [
     id: 'short', title: '短筹码：全下或弃牌', optional: true,
     why: '筹码只剩 20BB 以下时，小加注后被 3Bet 只能弃牌，直接全下更好。不打锦标赛也会遇到短筹码的对手。可选，不影响后面的进度。',
     reqs: [
+      READ('短筹码', 'p-short'),
       { kind: 'acc', label: '范围练习：短筹码全下', keys: [R('push')], n: 40, acc: 0.8 },
       { kind: 'acc', label: '范围练习：面对全下', keys: [R('callpush')], n: 40, acc: 0.8 },
     ],
@@ -113,6 +126,7 @@ export const STAGES: Stage[] = [
     id: 'tight', title: '松紧检查',
     why: '用你在牌桌上的真实决定检查是不是打得太紧：Open 和面对 Open 继续的比例，要接近范围表对同样的牌应有的比例。',
     reqs: [
+      READ('打得太紧的几个信号', 'p-tight'),
       { kind: 'rate', label: 'Open 率达到范围表的 90%', family: 'open', n: 40, min: 0.9 },
       { kind: 'rate', label: '面对 Open 继续率达到范围表的 85%', family: 'defend', n: 30, min: 0.85 },
     ],
@@ -128,6 +142,7 @@ export const STAGES: Stage[] = [
     id: 'exploit', title: '针对对手调整',
     why: '线下对手各有毛病：跟注站不弃牌、紧的人只用好牌加注、疯狂玩家乱诈唬。认出来、记下来、针对性地改打法，比背范围表赚得多。',
     reqs: [
+      READ('对手调整', 'g-exploit'),
       { kind: 'acc', label: '对手调整', keys: [P('exploit')], n: 30, acc: 0.8 },
       { kind: 'notes', label: '给 3 个常见对手记笔记', n: 3 },
     ],
@@ -160,6 +175,11 @@ export function reqState(req: Req, c: PathCtx): ReqState {
     case 'visit': {
       const done = c.visited.has(req.page);
       return { req, done, frac: done ? 1 : 0, text: done ? '已读' : '还没读' };
+    }
+    case 'read': {
+      const have = req.chapters.filter((id) => c.visited.has(`guide:${id}`)).length;
+      const done = have === req.chapters.length;
+      return { req, done, frac: have / req.chapters.length, text: done ? '已读' : req.chapters.length > 1 ? `已读 ${have} / ${req.chapters.length} 章` : '还没读' };
     }
     case 'hands': {
       const done = c.hands >= req.n;
