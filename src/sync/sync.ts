@@ -175,7 +175,7 @@ export function loadCfg(): SyncCfg | null {
   }
 }
 
-let state: SyncState = { status: loadCfg() ? 'ok' : 'off', at: null, error: null, dataVersion: 0 };
+let state: SyncState = { status: loadCfg() ? 'syncing' : 'off', at: null, error: null, dataVersion: 0 };
 const listeners = new Set<() => void>();
 function set(p: Partial<SyncState>) {
   state = { ...state, ...p };
