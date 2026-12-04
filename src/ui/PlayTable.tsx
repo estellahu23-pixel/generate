@@ -34,9 +34,9 @@ function loadTable(): SavedTable | null {
 }
 
 const SETTINGS_KEY = 'poker.settings.v1';
-interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean }
+interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean; reset100: boolean }
 const loadSettings = (): Settings => ({
-  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false,
+  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false, reset100: true,
   ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 });
 
@@ -72,12 +72,14 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setSession({ hands: 0, net: 0 });
     savedHand.current = -1;
   };
-  const heroBroke = stacks[0] < BB;
+  // With "每手 100BB" every hand starts fresh, so you can never be broke between hands.
+  const heroBroke = !settings.reset100 && stacks[0] < BB;
 
   const deal = () => {
-    if (stacks[0] < BB) return;
-    // Bots that drop below 40BB reload to 100BB so the table stays deep.
-    const st = stacks.map((s, i) => (i > 0 && s < 40 * BB ? START : s));
+    if (heroBroke) return;
+    // 每手 100BB: everyone starts every hand at 100BB (what the GTO charts assume).
+    // Otherwise stacks carry over, and bots that drop below 40BB reload to 100BB so the table stays deep.
+    const st = settings.reset100 ? Array(6).fill(START) : stacks.map((s, i) => (i > 0 && s < 40 * BB ? START : s));
     const btn = (button + 1) % 6;
     setStacks(st);
     setButton(btn);
@@ -200,11 +202,14 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
           <label title="每次行动后点评，这手结束后总结"><input type="checkbox" checked={settings.coach} onChange={(e) => set({ coach: e.target.checked })} /> 教练点评</label>
           <label><input type="checkbox" checked={settings.autoNext} onChange={(e) => set({ autoNext: e.target.checked })} /> 自动下一手</label>
           <label><input type="checkbox" checked={settings.fast} onChange={(e) => set({ fast: e.target.checked })} /> 快速</label>
-          {betweenHands && stacks[0] < START && stacks[0] >= BB && (
+          <label title="每手开始时所有人都重置为 100BB（GTO 范围表按 100BB 计算）。关掉后筹码会一手手延续。">
+            <input type="checkbox" checked={settings.reset100} onChange={(e) => set({ reset100: e.target.checked })} /> 每手 100BB
+          </label>
+          {!settings.reset100 && betweenHands && stacks[0] < START && stacks[0] >= BB && (
             <button onClick={rebuy}>补码到 100BB</button>
           )}
           {betweenHands && session.hands > 0 && <button onClick={resetTable}>重新开局</button>}
-          <span className="session">本次：{session.hands} 手，<b className={session.net >= 0 ? 'pos' : 'neg'}>{fmtSigned(session.net, BB)}</b></span>
+          <span className="session" title="从打开牌桌或「重新开局」起累计的手数和盈亏（不受每手重置影响）">本次：{session.hands} 手，<b className={session.net >= 0 ? 'pos' : 'neg'}>{fmtSigned(session.net, BB)}</b></span>
         </div>
 
         <TableView

@@ -21,16 +21,16 @@
 
 :root {
   /* Type: Fraunces for numerals/card indices/wordmark, Instrument Sans for UI.
-     CJK falls through to the platform face. Scale: base 15px, ratio 1.2 (minor third). */
+     CJK falls through to the platform face. Scale: base 16px, ratio ~1.2 (minor third); nothing under 12px. */
   --font-display: 'Fraunces', 'Songti SC', 'STSong', serif;
   --font-body: 'Instrument Sans', -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --fs-xs: 0.75rem;   /* 12 */
-  --fs-sm: 0.8125rem; /* 13 */
-  --fs-ui: 0.875rem;  /* 14: minimum for controls */
-  --fs-md: 0.9375rem; /* 15 base */
-  --fs-lg: 1.125rem;  /* 18 */
-  --fs-xl: 1.375rem;  /* 22 */
-  --fs-2xl: 2rem;     /* 32 */
+  --fs-xs: 0.8125rem; /* 13 */
+  --fs-sm: 0.875rem;  /* 14 */
+  --fs-ui: 0.9375rem; /* 15: minimum for controls */
+  --fs-md: 1rem;      /* 16 base */
+  --fs-lg: 1.1875rem; /* 19 */
+  --fs-xl: 1.5rem;    /* 24 */
+  --fs-2xl: 2.125rem; /* 34 */
 
   /* Colour (OKLCH). 60 neutral ice / 30 navy ink / 10 cobalt. */
   --bg: oklch(0.972 0.008 240);
@@ -191,8 +191,8 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 .seat.folded { opacity: 0.4; }
 .seat.folded .seat-cards { visibility: hidden; }
 .seat-name { font-size: var(--fs-sm); white-space: nowrap; color: var(--fg); }
-.seat-name .pos { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); margin-right: 3px; }
-.tag { font-size: 10px; color: var(--muted); background: var(--surface-2); border-radius: 4px; padding: 1px 5px; margin-left: 5px; font-weight: 500; }
+.seat-name .pos { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); margin-right: 3px; }
+.tag { font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 4px; padding: 1px 5px; margin-left: 5px; font-weight: 500; }
 .seat-stack { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-lg); line-height: 1.25; letter-spacing: -0.01em; }
 .seat-hand { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
 .seat.winner .seat-hand { color: var(--success); }
@@ -508,7 +508,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .slot.filled .rank { font-family: var(--font-display); font-size: 1.4rem; font-weight: 600; line-height: 1; }
 .slot.filled .suit { font-size: 1rem; line-height: 1; }
 .slot.active { border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 3px var(--accent-soft); }
-.slot-hint { font-size: 11px; }
+.slot-hint { font-size: 12px; }
 .suit-1, .suit-2 { color: var(--suit-red); }
 .slot.suit-0, .slot.suit-3, .cp-card.suit-0, .cp-card.suit-3 { color: var(--suit-black); }
 .eq-board { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
@@ -553,7 +553,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 
 /* ---------- Manual hand entry ---------- */
 .history-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
-.src-tag { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; vertical-align: 1px; }
+.src-tag { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; vertical-align: 1px; }
 .manual { max-width: 1280px; margin: 0 auto; }
 .manual-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .manual-right { min-width: 0; }
@@ -581,7 +581,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .slot.sm { width: 38px; height: 52px; }
 .slot.sm.filled .rank { font-size: 1.05rem; }
 .slot.sm.filled .suit { font-size: 0.8rem; }
-.slot.sm .slot-hint { font-size: 10px; }
+.slot.sm .slot-hint { font-size: 12px; }
 .manual-table { padding: var(--s3); }
 .manual-table .felt-wrap { min-height: 340px; }
 .action-entry .need { background: var(--warning-soft); border-radius: var(--r-sm); padding: var(--s3); margin-bottom: var(--s3); font-size: var(--fs-sm); }
@@ -636,7 +636,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
   .felt::before { inset: 8px; }
   .seat-info { min-width: 88px; padding: 4px 8px; }
   .seat.hero .seat-info { min-width: 110px; }
-  .seat-name { font-size: 11px; }
+  .seat-name { font-size: 12px; }
   .tag { display: none; }
   .card { width: 36px; height: 50px; }
   .card .rank { font-size: 1.1rem; }
@@ -681,7 +681,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .box-bar { width: 100%; height: 48px; display: flex; align-items: flex-end; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
 .box-fill { width: 100%; background: var(--range-call); }
 .box b { font-size: var(--fs-sm); }
-.box span { font-size: 11px; color: var(--muted); }
+.box span { font-size: 12px; color: var(--muted); }
 .review-note { font-size: var(--fs-xs); line-height: 1.7; margin: 0 0 var(--s3); }
 .heat-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
 .heat-head h3 { margin-bottom: var(--s3); }
@@ -698,7 +698,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .heat-cell.l3 { background: var(--accent); }
 .heat-cell.lx { background: transparent; }
 .heat-cell.today { box-shadow: 0 0 0 1.5px var(--fg); }
-.heat-legend { display: flex; align-items: center; gap: 3px; margin-top: var(--s2); font-size: 11px; }
+.heat-legend { display: flex; align-items: center; gap: 3px; margin-top: var(--s2); font-size: 12px; }
 .heat-legend span { margin: 0 var(--s1); }
 .stages { list-style: none; margin: 0; padding: 0; }
 .stage { display: grid; grid-template-columns: 36px 1fr; gap: var(--s3); padding: var(--s4) 0; border-top: 1px solid var(--border); }
@@ -732,7 +732,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .done-stats div { display: flex; flex-direction: column; }
 .done-stats b { font-family: var(--font-display); font-size: 2.5rem; font-weight: 600; line-height: 1.1; }
 .done-stats span { font-size: var(--fs-xs); color: var(--muted); }
-.why-chip { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-right: var(--s2); vertical-align: 1px; color: var(--muted); background: var(--surface-2); }
+.why-chip { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-right: var(--s2); vertical-align: 1px; color: var(--muted); background: var(--surface-2); }
 .why-chip.review { color: var(--accent); background: var(--accent-soft); }
 .why-chip.leak { color: var(--error); background: oklch(0.95 0.03 25); }
 @media (max-width: 1000px) {
@@ -772,7 +772,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .pf-options.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pf-options.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pf-option { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: var(--s2); font-weight: 600; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
-.pf-option kbd { font-size: 11px; }
+.pf-option kbd { font-size: 12px; }
 .pf-option:disabled { opacity: 0.45; cursor: default; }
 .pf-option.picked:disabled, .pf-option.is-best:disabled { opacity: 1; }
 .pf-option.is-best { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--success); }

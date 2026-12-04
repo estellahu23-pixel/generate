@@ -19,7 +19,7 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Display / numerals / card ranks / wordmark:** Fraunces Variable, self-hosted (latin woff2).
 - **UI / body:** Instrument Sans Variable, self-hosted.
 - **CJK** falls back to PingFang SC / YaHei / Songti.
-- **Scale:** base 15px, ratio 1.2 (minor third). Sizes: 12, 13, 14 (minimum for controls), 15, 18, 22, 32.
+- **Scale:** base 16px, ratio about 1.2 (minor third). Sizes: 13, 14, 15 (minimum for controls), 16, 19, 24, 34. Nothing smaller than 12px except inside the range-grid cells and the miniature cards in the hand log.
 - Tabular numerals are on everywhere.
 
 ## Color (OKLCH)
@@ -144,6 +144,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: raised the type scale by one step (base 15 → 16px, smallest 12 → 13px) after feedback that text was hard to read, and raised the 10–11px labels to 12px.
 - 2026-12-04: added the Today tab (daily session, spaced-repetition review deck, heatmap and learning path), and extracted the question cards into shared components.
 - 2026-12-04: added the postflop fundamentals drills page (翻后训练).
 - 2026-12-04: added coach mode (live feedback at the table, a review section in the replay, and the leak report under hand history).
