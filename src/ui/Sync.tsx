@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  codeFromHash, disable, enable, getState, joinLink, loadCfg, newCode, parseCode, subscribe, syncNow,
+  codeFromHash, disable, enable, getState, joinLink, loadCfg, localSummary, newCode, parseCode, subscribe, syncNow,
 } from '../sync/sync';
 
 const LABEL = { off: '同步', syncing: '同步中…', ok: '已同步', error: '同步出错' } as const;
@@ -175,6 +175,17 @@ function Join({ prefill, onBack }: { prefill: string | null; onBack: () => void 
   );
 }
 
+function Summary() {
+  useSyncExternalStore(subscribe, getState); // refresh after each sync
+  const x = localSummary();
+  return (
+    <p className="sync-summary">
+      这台设备上：<b>{x.hands}</b> 手牌 · <b>{x.answers}</b> 道题 · <b>{x.cards}</b> 张复习卡
+      <span className="muted">（同步好之后，每台设备上的这三个数应该一样）</span>
+    </p>
+  );
+}
+
 function On({ code }: { code: string }) {
   const s = useSyncExternalStore(subscribe, getState);
   const [show, setShow] = useState(false);
@@ -185,6 +196,7 @@ function On({ code }: { code: string }) {
         {s.status === 'syncing' ? '正在同步…' : s.status === 'error' ? '上次同步没有成功。' : `已同步${s.at ? `（${timeText(s.at)}）` : ''}。`}
         保存记录后几秒内会自动上传，回到这个页面时会自动拉取其他设备的新记录。
       </p>
+      <Summary />
       <div className="sync-code-row">
         <CodeBox code={code} hidden={!show} />
         <button className="link" onClick={() => setShow(!show)}>{show ? '隐藏' : '显示'}</button>

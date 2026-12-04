@@ -158,6 +158,12 @@ function writeLocal(snap: Snapshot) {
   }
 }
 
+/** What this device holds, so two devices can be compared at a glance. */
+export function localSummary(): { hands: number; answers: number; cards: number } {
+  const n = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v.length : 0; } catch { return 0; } };
+  return { hands: n('poker.hands.v1'), answers: n('poker.trainLog.v1'), cards: n('poker.srs.v1') };
+}
+
 // ---------------- State ----------------
 
 export function loadCfg(): SyncCfg | null {
@@ -304,11 +310,19 @@ export function startSync() {
     if (this === localStorage && !writing && SYNC_KEYS.includes(k) && loadCfg()) schedule();
   };
   let lastPull = 0;
+  const pull = () => {
+    if (!loadCfg() || Date.now() - lastPull < 5_000) return;
+    lastPull = Date.now();
+    syncNow();
+  };
   document.addEventListener('visibilitychange', () => {
     if (!loadCfg()) return;
     if (document.visibilityState === 'hidden') { clearTimeout(timer); syncNow(); return; }
-    if (Date.now() - lastPull > 20_000) { lastPull = Date.now(); syncNow(); }
+    pull();
   });
+  // Coming back to the window from another app (no visibility change on desktop).
+  window.addEventListener('focus', pull);
+  window.addEventListener('pageshow', pull);
   window.addEventListener('online', () => { if (loadCfg()) syncNow(); });
-  window.setInterval(() => { if (loadCfg() && document.visibilityState === 'visible') syncNow(); }, 3 * 60_000);
+  window.setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 60_000);
 }
