@@ -138,6 +138,8 @@ nav button:hover:not(:disabled) { color: var(--fg); }
 nav button.active { background: var(--surface); color: var(--fg); box-shadow: var(--elev-1); }
 .download { margin-left: auto; color: var(--muted); font-size: var(--fs-sm); text-decoration: none; padding: 6px 2px; border-bottom: 1px solid var(--border-strong); }
 .download:hover { color: var(--accent); border-color: var(--accent); }
+.install { margin-left: auto; font-size: var(--fs-sm); }
+.download.next { margin-left: var(--s4); }
 main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin-bottom: var(--s4); font-size: var(--fs-sm); }
@@ -633,6 +635,7 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
   main { padding: var(--s3); }
   .app header { flex-wrap: wrap; height: auto; gap: var(--s2) var(--s4); padding: var(--s2) var(--s3); }
   .download { display: none; }
+  .install { display: none; }
   nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   nav button { white-space: nowrap; padding: 5px 10px; flex-shrink: 0; }
   .felt-wrap { min-height: 360px; aspect-ratio: 3 / 4; }

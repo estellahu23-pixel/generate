@@ -24,6 +24,7 @@ export default function App() {
     if (tab === 'rules') markVisited('rules');
     window.scrollTo(0, 0);
   }, [tab]);
+  const install = useInstallPrompt();
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
   const [focus, setFocus] = useState<RangeFocus | null>(null);
@@ -53,8 +54,13 @@ export default function App() {
           <button className={tab === 'equity' ? 'active' : ''} onClick={() => setTab('equity')}>胜率计算</button>
           <button className={tab === 'rules' ? 'active' : ''} onClick={() => setTab('rules')}>规则与术语</button>
         </nav>
+        {install && (
+          <button className="install" onClick={install} title="在桌面（或开始菜单 / 启动台）放一个图标，像普通软件一样单独打开">
+            安装到桌面
+          </button>
+        )}
         {!__SINGLE_FILE__ && (
-          <a className="download" href="./poker.html" download title="下载后双击即可离线打开（记录保存在打开它的浏览器里）">
+          <a className={`download ${install ? 'next' : ''}`} href="./poker.html" download title="下载后双击即可离线打开（记录保存在打开它的浏览器里）">
             下载离线版
           </a>
         )}
@@ -71,4 +77,20 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+interface InstallEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
+
+/** Chrome / Edge offer to install the site as an app; returns a click handler while that offer is available. */
+function useInstallPrompt(): (() => void) | null {
+  const [ev, setEv] = useState<InstallEvent | null>(null);
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setEv(e as InstallEvent); };
+    const onInstalled = () => setEv(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
+  if (!ev) return null;
+  return () => { ev.prompt(); ev.userChoice.finally(() => setEv(null)); };
 }
