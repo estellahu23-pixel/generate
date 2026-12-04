@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的占卜小屋</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday ritual: quiet, a little mysterious, readable
+   IDEA a reading cloth on a wine-red velvet table, bone-white cards and copper coins laid on it
+   PICTURE the spread itself: cards dealt into their positions, the hexagram built line by line
+   COLOUR velvet #2a0f17 ground, bone #f3ead9 cards, cinnabar seal #e5533d accent, jade #8fd1b5 for 动/good
+   TYPE Noto Serif SC 900 display + Noto Sans SC text
+   LAYOUT tabs on top, the table (spread) full width under a modest title, readings below; phones stack */
+:root{color-scheme:dark;--bg:#2a0f17;--bg2:#3a1620;--line:#5a2a35;--ink:#f6ece0;--mute:#cdb7a9;--bone:#f3ead9;--card-ink:#2a1a14;--red:#e5533d;--jade:#8fd1b5;--gold:#d9b98c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip;min-height:100vh;background-image:radial-gradient(ellipse at 50% -10%,#4a1a27 0%,transparent 60%)}
+h1,h2,h3,.serif{font-family:"Noto Serif SC",serif}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:900}
+h2{font-size:24px;margin:0 0 6px;font-weight:700}
+h3{font-size:18px;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 0}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.seal{display:inline-grid;place-items:center;width:44px;height:44px;border:2px solid var(--red);color:var(--red);font:900 20px "Noto Serif SC",serif;border-radius:6px;transform:rotate(-6deg);margin-right:12px;vertical-align:middle}
+.date{color:var(--mute);font-size:15px}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:20px;border-bottom:1px solid var(--line)}
+nav a{flex:none;color:var(--mute);text-decoration:none;padding:12px 16px;font-size:16px;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--red);font-weight:700}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+main.wrap{padding-top:28px;padding-bottom:60px}
+.view{display:none}.view.on{display:block}
+.lead{color:var(--mute);margin:0 0 20px;max-width:62ch}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:20px}
+input[type=text],select{font:16px "Noto Sans SC",sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+input[type=text]{flex:1 1 260px}
+button{font:500 16px "Noto Sans SC",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.pri:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);white-space:nowrap}
+.table{background:linear-gradient(#3a1620,#2f111a);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,32px);min-height:260px}
+.hint{color:var(--mute);text-align:center;margin:8px 0 16px}
+/* cards */
+.slots{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,2vw,20px)}
+.slot{display:flex;flex-direction:column;align-items:center;gap:8px;width:clamp(92px,15vw,132px)}
+.slot .lab{font-size:14px;color:var(--gold);text-align:center;line-height:1.3}
+.slot.empty .cd{border:1.5px dashed var(--line);background:none;box-shadow:none}
+.grid9 .slots{display:grid;grid-template-columns:repeat(3,minmax(0,clamp(92px,15vw,132px)));justify-content:center}
+.cd{width:100%;aspect-ratio:2/3.3;border-radius:10px;background:var(--bone);color:var(--card-ink);box-shadow:0 6px 0 #1a080d;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px;text-align:center;animation:deal .45s ease-out both}
+.cd::before{content:"";position:absolute;inset:4px;border:1px solid #c9b48f;border-radius:7px;pointer-events:none}
+.cd .n{font:700 13px "Noto Serif SC",serif;color:#8a5a3a}
+.cd .nm{font:900 clamp(15px,2.4vw,19px)/1.15 "Noto Serif SC",serif}
+.cd svg{width:56%;height:auto;stroke:var(--card-ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cd.rev .inner{transform:rotate(180deg)}
+.cd .inner{display:contents}
+.cd.rev{box-shadow:0 6px 0 #1a080d,inset 0 0 0 2px var(--red)}
+.cd .pc{position:absolute;top:8px;right:9px;font-size:13px;font-weight:700}
+.red{color:#b32a1c}
+@keyframes deal{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+/* deck to pick from */
+.deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin-top:22px}
+.back{aspect-ratio:2/3.3;min-height:0;padding:0;border-radius:6px;border:1px solid #6e3341;background:repeating-linear-gradient(45deg,#5a1f2d 0 4px,#4a1824 4px 8px);position:relative}
+.back::after{content:"";position:absolute;inset:30% 25%;border:1.5px solid var(--red);transform:rotate(45deg);border-radius:2px}
+.back:hover{transform:translateY(-4px);border-color:var(--gold)}
+.back.gone{visibility:hidden}
+/* reading text */
+.reading{margin-top:24px;display:grid;gap:12px}
+.item{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 16px;padding:14px 0;border-top:1px solid var(--line)}
+.item .pos{color:var(--gold);font-size:15px}
+.item b{font:700 18px "Noto Serif SC",serif}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-left:6px;vertical-align:2px}
+.tag.r{border-color:var(--red);color:#ff8a76}
+.kw{color:var(--ink);margin:2px 0 0}
+.pairs{color:var(--mute);font-size:15px}
+.q{font:700 20px "Noto Serif SC",serif;margin:0 0 14px;text-align:center}
+@media(max-width:600px){.item{grid-template-columns:1fr}}
+/* liuyao */
+.coins{display:flex;justify-content:center;gap:14px;min-height:76px;align-items:center}
+.coin{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0c98a,#a8743b 70%,#7a4f22);display:grid;place-items:center;color:#3b230d;font:900 18px "Noto Serif SC",serif;box-shadow:0 4px 0 #1a080d;position:relative;animation:flip .5s ease-out both}
+.coin::after{content:"";position:absolute;width:16px;height:16px;border:2px solid #5c3a16;background:#3a1620;border-radius:2px}
+.coin span{position:absolute;top:4px;font-size:12px}
+@keyframes flip{from{transform:rotateX(540deg) translateY(-20px);opacity:.2}}
+.gua{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:10px}
+@media(min-width:820px){.gua{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.pan{width:100%;border-collapse:collapse;font-size:15px}
+.pan th{color:var(--mute);font-weight:400;font-size:13px;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.pan td{padding:8px 6px;border-bottom:1px solid #4a1f2a;white-space:nowrap}
+.pan tr.mv td{background:rgba(143,209,181,.08)}
+.yao{display:flex;gap:10%;width:96px;height:12px}
+.yao i{flex:1;background:var(--bone);border-radius:2px}
+.yao.mv i{background:var(--jade)}
+.mk{font-weight:700;color:var(--jade);width:1.2em;display:inline-block}
+.sy{color:var(--red);font-weight:700}
+.dim{color:var(--mute)}
+.gn{font:900 26px "Noto Serif SC",serif}
+.box{background:rgba(0,0,0,.15);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.scroll{overflow-x:auto}
+/* today */
+.today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.tcard{display:flex;gap:16px;align-items:flex-start}
+.tcard .slot{flex:none;width:110px}
+.pillars{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}
+.pillar{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-align:center}
+.pillar small{display:block;color:var(--mute);font-size:13px}
+.pillar b{font:900 24px "Noto Serif SC",serif;letter-spacing:.05em}
+.mini{display:flex;flex-direction:column-reverse;gap:6px;width:90px;margin:6px 0}
+.mini .yao{width:90px}
+/* history */
+.hist{display:grid;gap:10px}
+.hrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;background:var(--bg2);border:1px solid var(--line);border-radius:10px}
+.hrow .meta{color:var(--mute);font-size:14px}
+.empty-state{color:var(--mute);text-align:center;padding:40px 0}
+footer.wrap{color:var(--mute);font-size:13px;padding-top:20px;padding-bottom:40px;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.cd,.coin{animation:none}.back:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <h1><span class="seal">卜</span>我的占卜小屋</h1>
+    <div class="date" id="dateLine"></div>
+  </div>
+  <nav id="nav">
+    <a href="#today">今日运势</a><a href="#tarot">塔罗</a><a href="#lenormand">雷诺曼</a><a href="#liuyao">六爻</a><a href="#history">记录</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-today">
+    <div class="pillars" id="pillars"></div>
+    <div class="today" id="todayBox"></div>
+    <p class="dim" style="margin-top:22px;font-size:14px">每日牌和每日卦按日期固定，同一天打开看到的结果相同。</p>
+  </section>
+
+  <section class="view" id="v-tarot">
+    <p class="lead">先在心里想着问题，选好牌阵，洗牌后凭直觉从牌堆里点选。</p>
+    <div class="controls">
+      <input type="text" id="tq" placeholder="想问的问题（可不填）">
+      <select id="tsp"></select>
+      <label class="chk"><input type="checkbox" id="trev" checked> 含逆位</label>
+      <button class="pri" id="tgo">洗牌</button>
+    </div>
+    <div class="table" id="tTable"></div>
+    <div class="reading" id="tRead"></div>
+  </section>
+
+  <section class="view" id="v-lenormand">
+    <p class="lead">雷诺曼读得具体，两张一组看，句子由左往右连起来读。</p>
+    <div class="controls">
+      <input type="text" id="lq" placeholder="想问的问题（可不填）">
+      <select id="lsp"></select>
+      <button class="pri" id="lgo">洗牌</button>
+    </div>
+    <div class="table" id="lTable"></div>
+    <div class="reading" id="lRead"></div>
+  </section>
+
+  <section class="view" id="v-liuyao">
+    <p class="lead">静心默念所问之事，摇六次，每次三枚铜钱，从初爻（最下）往上排。背为阳（3），字为阴（2）。</p>
+    <div class="controls">
+      <input type="text" id="yq" placeholder="所问之事">
+      <button class="pri" id="ygo">摇一次</button>
+      <button id="yall">一键六次</button>
+      <button id="yreset">重来</button>
+    </div>
+    <div class="table" id="yTable"></div>
+  </section>
+
+  <section class="view" id="v-history">
+    <div class="controls"><button id="hclear">清空记录</button></div>
+    <div class="hist" id="hist"></div>
+  </section>
+</main>
+
+<footer class="wrap">仅供娱乐与自我觉察。节气按常年日期近似计算（可能差一天），日柱以公历午夜换日。数据只存在你这台设备的浏览器里。</footer>
+
+<script>
+{
+/* ---------- utils ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=(arr,r=rnd)=>{const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=r(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const seeded=seed=>{let s=seed>>>0;return n=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return(((t^t>>>14)>>>0)/4294967296*n)|0}};
+const store={get(){try{return JSON.parse(localStorage.getItem('divi.hist')||'[]')}catch(e){return[]}},set(v){try{localStorage.setItem('divi.hist',JSON.stringify(v))}catch(e){}}};
+const save=rec=>{const h=store.get();h.unshift({...rec,t:Date.now()});store.set(h.slice(0,200))};
+
+/* ---------- tarot data ---------- */
+const ROMAN=['0','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI'];
+const MAJ=[['愚人','新的开始、冒险、天真','鲁莽、犹豫、不负责任'],['魔术师','创造力、行动、资源齐备','操纵、才能浪费、欺骗'],['女祭司','直觉、潜意识、静观','忽视直觉、秘密、流于表面'],['皇后','丰盛、滋养、感官享受','依赖、停滞、过度付出'],['皇帝','权威、秩序、稳定','控制欲、僵化、失序'],['教皇','传统、信仰、指引','打破常规、教条、叛逆'],['恋人','爱、结合、价值选择','失衡、分歧、错误选择'],['战车','意志、胜利、掌控方向','失控、受阻、方向不明'],['力量','勇气、温柔的力量、耐心','自我怀疑、软弱、情绪失控'],['隐士','内省、独处、寻找真理','孤立、逃避、迷失'],['命运之轮','转机、循环、命运','坏运气、抗拒改变、停滞'],['正义','公正、因果、真相','不公、逃避责任、偏见'],['倒吊人','暂停、换个角度、牺牲','拖延、无谓牺牲、固执'],['死神','结束、转化、新生','抗拒结束、停滞、害怕改变'],['节制','平衡、调和、耐心','失衡、过度、急躁'],['恶魔','束缚、欲望、执着','解脱、觉醒、挣脱'],['高塔','突变、崩塌、真相揭露','避开灾难、延迟的变化、恐惧'],['星星','希望、疗愈、灵感','失望、信心不足、迷茫'],['月亮','不安、幻象、潜意识','释放恐惧、真相浮现、清醒'],['太阳','成功、喜悦、活力','暂时受挫、过度乐观、延迟'],['审判','觉醒、召唤、重生','自我怀疑、错过召唤、逃避'],['世界','完成、圆满、整合','未完成、缺少收尾、延迟']];
+const RANKS=['王牌','二','三','四','五','六','七','八','九','十','侍从','骑士','王后','国王'];
+const SUITS=[
+ {k:'权杖',el:'火',ic:'<path d="M11 35L29 5"/><path d="M24 13q6-2 7 3M18 22q-6 0-7-5M27 8l3-3"/>',m:[['灵感、新机会、热情','延迟、缺乏动力'],['规划、远见、抉择','犹豫、害怕未知'],['拓展、远景、等待回报','受阻、计划落空'],['庆祝、安定、和谐','不稳定、过渡期'],['竞争、冲突、摩擦','避免冲突、内耗'],['胜利、认可、自信','失去认可、骄傲'],['坚守、挑战、捍卫立场','被压倒、放弃'],['迅速、进展、消息到来','延误、仓促'],['坚韧、防备、最后一搏','疲惫、偏执'],['重担、责任、压力','卸下负担、不堪重负'],['探索、热忱、好消息','三分钟热度、坏消息'],['冲劲、冒险、激情','冲动、鲁莽'],['自信、热情、独立','嫉妒、自我中心'],['领导、远见、魄力','专横、急躁']]},
+ {k:'圣杯',el:'水',ic:'<path d="M10 7h20q0 13-10 15Q10 20 10 7z"/><path d="M20 22v8M13 33h14"/>',m:[['新的感情、情感流动、直觉','情感压抑、空虚'],['结合、互相吸引、伙伴','失和、不平衡的关系'],['友谊、庆祝、团聚','过度放纵、三角关系'],['冷漠、沉思、错失','重新觉察、接受机会'],['失落、遗憾、悲伤','接受现实、走出悲伤'],['怀旧、纯真、旧人旧事','沉溺过去、向前成长'],['幻想、选择太多、白日梦','清醒、做出选择'],['离开、追寻更深的意义','徘徊、害怕离开'],['满足、心愿达成','贪心、不满足'],['家庭幸福、圆满','家庭不和、理想破灭'],['情感讯息、创意、温柔','情绪化、不成熟'],['浪漫、追求、邀约','不切实际、善变'],['同理心、温柔、直觉','情绪依赖、过度敏感'],['情绪成熟、包容','情绪操控、冷漠']]},
+ {k:'宝剑',el:'风',ic:'<path d="M20 4l3 6v18h-6V10z"/><path d="M12 28h16M20 28v8"/>',m:[['突破、清晰、真相','混乱、误判'],['僵局、难以抉择、回避','信息过载、终于决定'],['心碎、悲伤、分离','疗愈、释怀'],['休息、恢复、沉思','焦躁、过劳'],['冲突、输赢、不择手段','和解、放下'],['过渡、离开困境','难以脱身、问题未解'],['策略、隐瞒、独自行动','坦白、计谋败露'],['受困、自我设限','解脱、新视角'],['焦虑、失眠、担忧','走出焦虑、寻求帮助'],['结束、谷底、痛苦','恢复、最坏已过'],['好奇、观察、警觉','流言、言语伤人'],['果断、急进、直接','莽撞、冲突'],['独立、清醒、坦率','尖刻、冷漠'],['理性、权威、判断','滥用权力、专断']]},
+ {k:'星币',el:'土',ic:'<circle cx="20" cy="20" r="14"/><path d="M20 8l7 21-18-13h22L13 29z"/>',m:[['新财源、机会、落地','错失机会、规划不足'],['平衡、灵活、多线并行','失衡、手忙脚乱'],['合作、技艺、获得认可','缺乏合作、敷衍'],['守成、保守、掌控','吝啬、过度执着'],['匮乏、困境、孤立','恢复、得到援助'],['给予、分享、慷慨','不平等、有条件的给予'],['耕耘、等待收成、评估','急功近利、投入无回报'],['专注、学习、精进','敷衍、缺乏动力'],['独立、富足、享受','过度消费、依赖'],['家业、传承、长久稳定','家庭财务纠纷、不稳'],['学习、务实、新计划','拖延、不切实际'],['稳健、勤勉、可靠','停滞、固执'],['务实、照顾、富足','过度操劳、物质焦虑'],['财富、成就、稳重','贪婪、固守']]}];
+const STAR='<path d="M20 4l4 11 12 1-9 8 3 12-10-7-10 7 3-12-9-8 12-1z"/><circle cx="20" cy="21" r="3"/>';
+const TAROT=[...MAJ.map((c,i)=>({nm:c[0],up:c[1],rv:c[2],n:ROMAN[i],ic:STAR,tag:'大阿尔卡那'})),
+ ...SUITS.flatMap(s=>s.m.map((m,r)=>({nm:s.k+RANKS[r],up:m[0],rv:m[1],n:s.k,ic:s.ic,tag:s.k+' · '+s.el})))];
+const TSP=[{nm:'单张 · 今日指引',p:['指引']},{nm:'三张 · 过去 / 现在 / 未来',p:['过去','现在','未来']},{nm:'三张 · 现状 / 阻碍 / 建议',p:['现状','阻碍','建议']},{nm:'二选一 · 五张',p:['选择 A 的发展','选择 A 的结果','现状','选择 B 的发展','选择 B 的结果']},{nm:'凯尔特十字 · 十张',p:['现状','阻碍','目标','根源','过去','近未来','自我','环境','希望与恐惧','结果']}];
+
+/* ---------- lenormand data ---------- */
+const LEN=[['骑士','♥9','消息、来访、速度'],['幸运草','♦6','小幸运、机会、短暂'],['船','♠10','旅行、远方、贸易'],['房子','♥K','家庭、安全、稳定'],['树','♥7','健康、成长、根基'],['云','♣K','困惑、不确定'],['蛇','♣Q','复杂、诱惑、绕路'],['棺材','♦9','结束、低潮、转变'],['花束','♠Q','礼物、赞美、喜悦'],['镰刀','♦J','突然、切断、决断'],['鞭子','♣J','争执、重复、运动'],['鸟','♦7','交谈、紧张、两人'],['孩子','♠J','新开始、小、天真'],['狐狸','♣9','精明、工作、自保'],['熊','♣10','力量、权威、财力'],['星星','♥6','希望、指引、愿望'],['鹳','♥Q','改变、迁移、进步'],['狗','♥10','朋友、忠诚'],['塔','♠6','机构、孤立、权威'],['花园','♠8','公众、社交、聚会'],['山','♣8','阻碍、延迟'],['路','♦Q','选择、岔路'],['老鼠','♣7','损耗、焦虑、失窃'],['心','♥J','爱、感情'],['戒指','♣A','承诺、契约、循环'],['书','♦10','秘密、知识、学习'],['信','♠7','文件、信息'],['男人','♥A','问卜者（男）或男性'],['女人','♠A','问卜者（女）或女性'],['百合','♠K','成熟、平和、欲望'],['太阳','♦A','成功、能量、幸运'],['月亮','♥8','名声、情绪、认可'],['钥匙','♦8','答案、解决、确定'],['鱼','♦K','金钱、生意、丰盛'],['锚','♠9','稳定、长久、坚持'],['十字架','♣6','负担、命运、信仰']];
+const LSP=[{nm:'单张',p:['答案']},{nm:'三张线',p:['起因','核心','走向']},{nm:'五张线',p:['过去','近因','核心','近果','未来']},{nm:'九宫格',p:['','','','','核心','','','',''],g:1}];
+
+/* ---------- liuyao data ---------- */
+const GAN='甲乙丙丁戊己庚辛壬癸',ZHI='子丑寅卯辰巳午未申酉戌亥',ELN='木火土金水';
+const ZEL=[4,2,0,0,2,1,1,2,3,3,2,4];
+const TRI=[{n:'乾',x:'天',b:[1,1,1],el:3,i:'子寅辰',o:'午申戌',si:'甲',so:'壬'},{n:'兑',x:'泽',b:[1,1,0],el:3,i:'巳卯丑',o:'亥酉未',si:'丁',so:'丁'},{n:'离',x:'火',b:[1,0,1],el:1,i:'卯丑亥',o:'酉未巳',si:'己',so:'己'},{n:'震',x:'雷',b:[1,0,0],el:0,i:'子寅辰',o:'午申戌',si:'庚',so:'庚'},{n:'巽',x:'风',b:[0,1,1],el:0,i:'丑亥酉',o:'未巳卯',si:'辛',so:'辛'},{n:'坎',x:'水',b:[0,1,0],el:4,i:'寅辰午',o:'申戌子',si:'戊',so:'戊'},{n:'艮',x:'山',b:[0,0,1],el:2,i:'辰午申',o:'戌子寅',si:'丙',so:'丙'},{n:'坤',x:'地',b:[0,0,0],el:2,i:'未巳卯',o:'丑亥酉',si:'乙',so:'癸'}];
+const GUA={'乾乾':[1,'乾为天','刚健自强，时机在我'],'坤坤':[2,'坤为地','柔顺包容，厚德载物'],'坎震':[3,'水雷屯','起步艰难，宜守待时'],'艮坎':[4,'山水蒙','蒙昧未开，宜求教学习'],'坎乾':[5,'水天需','耐心等待，时机未到'],'乾坎':[6,'天水讼','争讼不利，宜和解'],'坤坎':[7,'地水师','统众出师，需有纪律'],'坎坤':[8,'水地比','亲附合作，择善而从'],'巽乾':[9,'风天小畜','小有积蓄，力量未足'],'乾兑':[10,'天泽履','如履虎尾，谨慎行事'],'坤乾':[11,'地天泰','天地交泰，通达顺利'],'乾坤':[12,'天地否','闭塞不通，宜守正'],'乾离':[13,'天火同人','同心协力，与人和同'],'离乾':[14,'火天大有','大有收获，盛时守谦'],'坤艮':[15,'地山谦','谦虚受益，诸事亨通'],'震坤':[16,'雷地豫','和乐顺动，防懈怠'],'兑震':[17,'泽雷随','随时应变，择善而随'],'艮巽':[18,'山风蛊','积弊待革，整治旧事'],'坤兑':[19,'地泽临','居高临下，好运将至'],'巽坤':[20,'风地观','观察审视，静待时机'],'离震':[21,'火雷噬嗑','排除障碍，明断是非'],'艮离':[22,'山火贲','文饰美化，重在内里'],'艮坤':[23,'山地剥','剥落衰退，不宜妄动'],'坤震':[24,'地雷复','一阳来复，重新开始'],'乾震':[25,'天雷无妄','守正不妄，勿存侥幸'],'艮乾':[26,'山天大畜','厚积薄发，蓄势待时'],'艮震':[27,'山雷颐','养身养德，慎言节食'],'兑巽':[28,'泽风大过','负担过重，非常之时'],'坎坎':[29,'坎为水','重重险阻，守信渡险'],'离离':[30,'离为火','依附光明，保持中正'],'兑艮':[31,'泽山咸','感应相通，情投意合'],'震巽':[32,'雷风恒','持之以恒，守常不变'],'乾艮':[33,'天山遁','适时退避，保全自身'],'震乾':[34,'雷天大壮','声势强盛，勿恃强妄动'],'离坤':[35,'火地晋','晋升进展，光明在前'],'坤离':[36,'地火明夷','光明受损，韬光养晦'],'巽离':[37,'风火家人','家道和睦，各安其位'],'离兑':[38,'火泽睽','意见相左，求同存异'],'坎艮':[39,'水山蹇','前路艰难，宜止宜求助'],'震坎':[40,'雷水解','困难解除，宜宽宥'],'艮兑':[41,'山泽损','有舍有得，损下益上'],'巽震':[42,'风雷益','增益进取，利于行动'],'兑乾':[43,'泽天夬','果断决裂，清除阻碍'],'乾巽':[44,'天风姤','不期而遇，防小人'],'兑坤':[45,'泽地萃','聚集会合，人和事成'],'坤巽':[46,'地风升','稳步上升'],'兑坎':[47,'泽水困','困境受阻，守志待时'],'坎巽':[48,'水风井','修己养人，资源不竭'],'兑离':[49,'泽火革','变革更新，时机成熟'],'离巽':[50,'火风鼎','鼎新立业，稳中求成'],'震震':[51,'震为雷','震动惊惧，有惊无险'],'艮艮':[52,'艮为山','适可而止，静守为宜'],'巽艮':[53,'风山渐','循序渐进'],'震兑':[54,'雷泽归妹','名分未正，不宜冒进'],'震离':[55,'雷火丰','盛大丰满，防盛极而衰'],'离艮':[56,'火山旅','在外漂泊，谨慎自守'],'巽巽':[57,'巽为风','顺势而入，谦逊行事'],'兑兑':[58,'兑为泽','喜悦沟通'],'巽坎':[59,'风水涣','涣散离析，凝聚人心'],'坎兑':[60,'水泽节','节制有度'],'巽兑':[61,'风泽中孚','诚信感人'],'震艮':[62,'雷山小过','小事可为，大事不宜'],'坎离':[63,'水火既济','已成之局，防微杜渐'],'离坎':[64,'火水未济','尚未完成，继续努力']};
+const SHEN=['青龙','朱雀','勾陈','螣蛇','白虎','玄武'],SHEN0=[0,0,1,1,2,3,4,4,5,5];
+const triOf=b=>TRI.find(t=>t.b.join('')===b.join(''));
+const PAL={};
+TRI.forEach(t=>{const h=[...t.b,...t.b];const add=s=>PAL[h.join('')]={p:t,shi:s};add(6);for(let i=0;i<5;i++){h[i]^=1;add(i+1)}h[3]^=1;add(4);for(let i=0;i<3;i++)h[i]^=1;add(3)});
+const QIN=(p,e)=>e===p?'兄弟':(e+1)%5===p?'父母':(p+1)%5===e?'子孙':(e+2)%5===p?'官鬼':'妻财';
+
+/* ---------- calendar (干支) ---------- */
+const JIE=[[1,6],[2,4],[3,6],[4,5],[5,6],[6,6],[7,7],[8,8],[9,8],[10,8],[11,7],[12,7]]; // 小寒..大雪 approx
+function ganzhi(d){
+  const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate();
+  const md=m*100+day;
+  const yy=md<204?y-1:y;
+  const yi=((yy-4)%60+60)%60;
+  let k=-1;JIE.forEach(([jm,jd],i)=>{if(md>=jm*100+jd)k=i});
+  const mb=k<0?0:k; // 0=丑(小寒) ... ; before 小寒 -> 子
+  const mIdx=k<0?10:(mb+11)%12; // 寅=0
+  const ms=((yi%10)%5*2+2+mIdx)%10, mz=(mIdx+2)%12;
+  const days=Math.round((Date.UTC(y,m-1,day)-Date.UTC(1900,0,1))/864e5);
+  const di=((days+10)%60+60)%60;
+  return{y:[yi%10,yi%12],m:[ms,mz],d:[di%10,di%12]};
+}
+const gzs=p=>GAN[p[0]]+ZHI[p[1]];
+
+/* ---------- liuyao engine ---------- */
+function paipan(vals,date){
+  const bits=vals.map(v=>v===7||v===9?1:0), bian=vals.map((v,i)=>v===6?1:v===9?0:bits[i]);
+  const moving=vals.some(v=>v===6||v===9);
+  const g=ganzhi(date), pal=PAL[bits.join('')], pe=pal.p.el;
+  const kong=[(g.d[1]-g.d[0]+10+12)%12,(g.d[1]-g.d[0]+11+12)%12];
+  const najia=b=>{const lo=triOf(b.slice(0,3)),up=triOf(b.slice(3));return{lo,up,lines:b.map((_,i)=>{const t=i<3?lo:up,z=ZHI.indexOf((i<3?t.i:t.o)[i%3]);return{gan:i<3?t.si:t.so,z,el:ZEL[z]}}),g:GUA[up.n+lo.n]}};
+  const ben=najia(bits), bg=moving?najia(bian):null;
+  const s0=SHEN0[g.d[0]];
+  return{g,pal,kong,ben,bg,vals,rows:bits.map((b,i)=>({b,v:vals[i],mv:vals[i]===6||vals[i]===9,shen:SHEN[(s0+i)%6],qin:QIN(pe,ben.lines[i].el),...ben.lines[i],shi:pal.shi===i+1,ying:(pal.shi+2)%6===i,bq:bg&&(vals[i]===6||vals[i]===9)?{b:bian[i],...bg.lines[i],qin:QIN(pe,bg.lines[i].el)}:null}))};
+}
+const yaoHTML=(b,mv)=>`<span class="yao${mv?' mv':''}">${b?'<i></i>':'<i></i><i></i>'}</span>`;
+function panHTML(P,q){
+  const {g,pal,kong,ben,bg}=P, mz=g.m[1];
+  const rows=P.rows.slice().reverse().map(r=>{
+    const flag=[kong.includes(r.z)?'空':'',(r.z+6)%12===mz?'破':''].filter(Boolean).join(' ');
+    return`<tr class="${r.mv?'mv':''}"><td class="dim">${r.shen}</td><td>${r.qin} ${r.gan}${ZHI[r.z]}${ELN[r.el]}${flag?` <span class="tag r">${flag}</span>`:''}</td><td>${yaoHTML(r.b,r.mv)}</td><td><span class="mk">${r.v===9?'○':r.v===6?'×':''}</span><span class="sy">${r.shi?'世':r.ying?'应':''}</span></td><td>${r.bq?`${yaoHTML(r.bq.b)}`:''}</td><td class="dim">${r.bq?`${r.bq.qin} ${r.bq.gan}${ZHI[r.bq.z]}${ELN[r.bq.el]}`:''}</td></tr>`}).join('');
+  const nm=x=>`<span class="gn">${x.g[1]}</span> <span class="dim">第 ${x.g[0]} 卦</span>`;
+  return`${q?`<p class="q">「${esc(q)}」</p>`:''}<div class="gua"><div class="scroll"><table class="pan"><thead><tr><th>六神</th><th>本卦 · 六亲 纳甲</th><th>爻</th><th></th><th>${bg?'变':''}</th><th>${bg?'变卦':''}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div style="display:grid;gap:12px;align-content:start"><div class="box"><div>${nm(ben)}</div><div class="dim">${pal.p.n}宫（属${ELN[pal.p.el]}） · ${ben.up.x}${ben.lo.x} · 世在${'初二三四五上'[pal.shi-1]}爻</div><p class="kw">${ben.g[2]}</p></div>
+  ${bg?`<div class="box"><div class="dim" style="font-size:14px">变卦</div><div>${nm(bg)}</div><p class="kw">${bg.g[2]}</p></div>`:'<div class="box dim">六爻安静，无变卦，以本卦论。</div>'}
+  <div class="box dim" style="font-size:15px">${gzs(g.y)}年 ${gzs(g.m)}月 ${gzs(g.d)}日<br>月建 ${ZHI[mz]} · 日辰 ${ZHI[g.d[1]]} · 旬空 ${ZHI[kong[0]]}${ZHI[kong[1]]}</div></div></div>`;
+}
+
+/* ---------- card rendering ---------- */
+const tCard=(c,rev)=>`<div class="cd${rev?' rev':''}"><span class="n">${c.n}</span>${`<svg viewBox="0 0 40 40">${c.ic}</svg>`}<span class="nm">${c.nm}</span></div>`;
+const lCard=(i)=>{const c=LEN[i];return`<div class="cd"><span class="n">${i+1}</span><span class="pc ${/[♥♦]/.test(c[1])?'red':''}">${c[1]}</span><span class="nm" style="font-size:clamp(18px,3vw,24px)">${c[0]}</span><span class="n" style="font-weight:400;font-size:12px">${c[2].split('、')[0]}</span></div>`};
+const slotsHTML=(pos,picked,render,grid)=>`<div class="${grid?'grid9':''}"><div class="slots">${pos.map((p,i)=>`<div class="slot${picked[i]==null?' empty':''}">${picked[i]!=null?render(picked[i]):'<div class="cd"></div>'}${p?`<span class="lab">${p}</span>`:''}</div>`).join('')}</div></div>`;
+
+/* ---------- generic pick-a-card session ---------- */
+function deckSession(o){
+  let deck=null,picked=[],sp=0;
+  const sel=$(o.sel);sel.innerHTML=o.spreads.map((s,i)=>`<option value="${i}">${s.nm}</option>`).join('');
+  const draw=()=>{
+    const S=o.spreads[sp],need=S.p.length,done=deck&&picked.length===need;
+    let h=slotsHTML(S.p,S.p.map((_,i)=>picked[i]??null),o.render,S.g);
+    if(!deck)h+=`<p class="hint">选好牌阵，点「洗牌」开始。</p>`;
+    else if(!done)h+=`<p class="hint">还需抽 ${need-picked.length} 张</p><div class="deck">${deck.map((c,i)=>`<button class="back${c.used?' gone':''}" data-i="${i}" aria-label="抽这张牌"></button>`).join('')}</div>`;
+    $(o.table).innerHTML=h;
+    $(o.read).innerHTML=done?o.reading(S,picked,$(o.q).value.trim()):'';
+  };
+  sel.onchange=()=>{sp=+sel.value;deck=null;picked=[];draw()};
+  $(o.go).onclick=()=>{deck=shuffle([...Array(o.size).keys()]).map(id=>({id,used:false,rev:o.rev()}));picked=[];$(o.go).textContent='重新洗牌';draw()};
+  $(o.table).onclick=e=>{const b=e.target.closest('.back');if(!b||!deck)return;const c=deck[+b.dataset.i];if(c.used)return;c.used=true;picked.push(o.pickVal(c));draw();
+    const S=o.spreads[sp];if(picked.length===S.p.length)save({k:o.kind,q:$(o.q).value.trim(),sp,c:picked.slice()})};
+  draw();
+}
+const tReading=(S,picked,q)=>`${q?`<p class="q">「${esc(q)}」</p>`:''}`+picked.map((p,i)=>{const c=TAROT[p.id];return`<div class="item"><div class="pos">${S.p[i]}</div><div><b>${c.nm}</b><span class="tag${p.rev?' r':''}">${p.rev?'逆位':'正位'}</span><span class="tag">${c.tag}</span><p class="kw">${p.rev?c.rv:c.up}</p></div></div>`}).join('');
+const lReading=(S,picked,q)=>{
+  const items=picked.map((id,i)=>`<div class="item"><div class="pos">${S.p[i]||'第 '+(i+1)+' 张'}</div><div><b>${LEN[id][0]}</b><span class="tag">${LEN[id][1]}</span><p class="kw">${LEN[id][2]}</p></div></div>`).join('');
+  const pairs=picked.length>1&&!S.g?`<div class="item"><div class="pos">连读</div><div class="pairs">${picked.slice(1).map((id,i)=>`${LEN[picked[i]][0]} + ${LEN[id][0]}：${LEN[picked[i]][2].split('、')[0]} × ${LEN[id][2].split('、')[0]}`).join('<br>')}</div></div>`:'';
+  const grid=S.g?`<div class="item"><div class="pos">九宫读法</div><div class="pairs">核心：${LEN[picked[4]][0]}<br>横行（过去→未来）：${[3,4,5].map(i=>LEN[picked[i]][0]).join(' → ')}<br>纵列（意识→潜意识）：${[1,4,7].map(i=>LEN[picked[i]][0]).join(' → ')}<br>对角：${[0,4,8].map(i=>LEN[picked[i]][0]).join(' → ')}，${[2,4,6].map(i=>LEN[picked[i]][0]).join(' → ')}</div></div>`:'';
+  return(q?`<p class="q">「${esc(q)}」</p>`:'')+items+pairs+grid;
+};
+deckSession({kind:'tarot',sel:'#tsp',go:'#tgo',q:'#tq',table:'#tTable',read:'#tRead',spreads:TSP,size:78,rev:()=>$('#trev').checked&&rnd(2)===1,pickVal:c=>({id:c.id,rev:c.rev}),render:p=>tCard(TAROT[p.id],p.rev),reading:tReading});
+deckSession({kind:'lenormand',sel:'#lsp',go:'#lgo',q:'#lq',table:'#lTable',read:'#lRead',spreads:LSP,size:36,rev:()=>false,pickVal:c=>c.id,render:lCard,reading:lReading});
+
+/* ---------- liuyao session ---------- */
+let yv=[],ycoins=null;
+const coinsHTML=c=>`<div class="coins">${c.map(x=>`<div class="coin">${x===3?'背':'字'}</div>`).join('')}</div>`;
+const toss=()=>{const c=[0,0,0].map(()=>rnd(2)?3:2);return{c,v:c.reduce((a,b)=>a+b,0)}};
+const yDraw=()=>{
+  const names=['初','二','三','四','五','上'];
+  if(yv.length===6){$('#yTable').innerHTML=panHTML(paipan(yv,new Date()),$('#yq').value.trim());return}
+  $('#yTable').innerHTML=(ycoins?coinsHTML(ycoins):'<div class="coins dim">点「摇一次」</div>')+
+   `<p class="hint">${yv.length?`已得${names[yv.length-1]}爻：${{6:'老阴 ×',7:'少阳',8:'少阴',9:'老阳 ○'}[yv[yv.length-1]]}`:'从初爻开始'}</p>`+
+   `<div style="display:flex;flex-direction:column-reverse;align-items:center;gap:10px">${yv.map(v=>yaoHTML(v===7||v===9,v===6||v===9)).join('')}</div>`;
+};
+const yDone=()=>{if(yv.length===6){$('#ygo').disabled=$('#yall').disabled=true;save({k:'liuyao',q:$('#yq').value.trim(),v:yv.slice()})}};
+$('#ygo').onclick=()=>{if(yv.length>=6)return;const t=toss();ycoins=t.c;yv.push(t.v);yDraw();yDone()};
+$('#yall').onclick=()=>{while(yv.length<6)yv.push(toss().v);yDraw();yDone()};
+$('#yreset').onclick=()=>{yv=[];ycoins=null;$('#ygo').disabled=$('#yall').disabled=false;yDraw()};
+yDraw();
+
+/* ---------- today ---------- */
+function today(){
+  const d=new Date(),g=ganzhi(d),seed=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+  $('#dateLine').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
+  $('#pillars').innerHTML=[['年',g.y],['月',g.m],['日',g.d]].map(([k,p])=>`<div class="pillar"><small>${k}</small><b>${gzs(p)}</b><small>${ELN[[0,0,1,1,2,2,3,3,4,4][p[0]]]}${ELN[ZEL[p[1]]]}</small></div>`).join('');
+  const r=seeded(seed),t=r(78),tr=r(2)===1,l=r(36);
+  const vals=[...Array(6)].map(()=>[0,0,0].reduce(a=>a+(r(2)?3:2),0));
+  const P=paipan(vals,d);
+  const c=TAROT[t];
+  $('#todayBox').innerHTML=`
+  <div class="table tcard"><div class="slot">${tCard(c,tr)}</div><div><h3>今日塔罗</h3><p style="margin:4px 0"><b class="serif">${c.nm}</b><span class="tag${tr?' r':''}">${tr?'逆位':'正位'}</span></p><p class="kw">${tr?c.rv:c.up}</p></div></div>
+  <div class="table tcard"><div class="slot">${lCard(l)}</div><div><h3>今日雷诺曼</h3><p style="margin:4px 0"><b class="serif">${LEN[l][0]}</b><span class="tag">${LEN[l][1]}</span></p><p class="kw">${LEN[l][2]}</p></div></div>
+  <div class="table tcard"><div class="mini">${P.rows.map(x=>yaoHTML(x.b,x.mv)).join('')}</div><div><h3>今日一卦</h3><p style="margin:4px 0"><b class="serif">${P.ben.g[1]}</b>${P.bg?` <span class="dim">之</span> <b class="serif">${P.bg.g[1]}</b>`:''}</p><p class="kw">${P.ben.g[2]}</p><a href="#liuyao" style="color:var(--jade);font-size:15px">自己起一卦 →</a></div></div>`;
+}
+
+/* ---------- history ---------- */
+const KN={tarot:'塔罗',lenormand:'雷诺曼',liuyao:'六爻'};
+function hist(){
+  const h=store.get();
+  if(!h.length){$('#hist').innerHTML='<div class="empty-state">还没有记录。抽完牌或起完卦会自动保存在这里。</div>';return}
+  $('#hist').innerHTML=h.map((x,i)=>{
+    let s='';
+    if(x.k==='tarot')s=x.c.map(p=>TAROT[p.id].nm+(p.rev?'(逆)':'')).join('、');
+    else if(x.k==='lenormand')s=x.c.map(id=>LEN[id][0]).join(' · ');
+    else{const P=paipan(x.v,new Date(x.t));s=P.ben.g[1]+(P.bg?' 之 '+P.bg.g[1]:'')}
+    const dt=new Date(x.t);
+    return`<details class="hrow"><summary style="cursor:pointer;flex:1"><b>${KN[x.k]}</b> · ${esc(x.q||'未写问题')}<div class="meta">${dt.getMonth()+1}月${dt.getDate()}日 ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')} · ${s}</div></summary><div data-h="${i}" style="margin-top:12px"></div></details>`}).join('');
+  document.querySelectorAll('#hist details').forEach(el=>el.addEventListener('toggle',()=>{const box=el.querySelector('[data-h]'),x=h[+box.dataset.h];if(!el.open||box.innerHTML)return;
+    if(x.k==='tarot'){const S=TSP[x.sp];box.innerHTML=slotsHTML(S.p,x.c,p=>tCard(TAROT[p.id],p.rev))+tReading(S,x.c,'')}
+    else if(x.k==='lenormand'){const S=LSP[x.sp];box.innerHTML=slotsHTML(S.p,x.c,lCard,S.g)+lReading(S,x.c,'')}
+    else box.innerHTML=panHTML(paipan(x.v,new Date(x.t)),'')}));
+}
+$('#hclear').onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){store.set([]);hist();b.textContent='清空记录';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='再点一次确认清空'}};
+
+/* ---------- routing ---------- */
+const route=()=>{const v=(location.hash.slice(1)||'today');const id=['today','tarot','lenormand','liuyao','history'].includes(v)?v:'today';
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+id));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id));
+  if(id==='history')hist();};
+window.addEventListener('hashchange',route);
+today();route();
+}
+</script>
+</body>
+</html>
