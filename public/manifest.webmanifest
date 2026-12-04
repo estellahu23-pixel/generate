@@ -3,8 +3,8 @@
   "short_name": "德扑练习",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b1f17",
-  "theme_color": "#0f3d2e",
+  "background_color": "#f1f7fb",
+  "theme_color": "#f1f7fb",
   "icons": [
     {
       "src": "icon-192.png",

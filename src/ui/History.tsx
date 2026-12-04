@@ -133,7 +133,7 @@ export default function History({ version, onChange }: { version: number; onChan
                   <td><div className="cards-cell">{hero.hole.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td><div className="cards-cell">{h.board.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td className={n > 0 ? 'pos' : n < 0 ? 'neg' : 'muted'}>{fmtSigned(n, h.bb)}</td>
-                  <td className="muted">{h.note ? '📝' : ''}</td>
+                  <td>{h.note ? <span className="note-flag">备注</span> : ''}</td>
                 </tr>
               );
             })}
@@ -213,11 +213,11 @@ function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => vo
         }
       />
       <div className="replay-controls">
-        <button onClick={() => setI(0)} disabled={i === 0}>⏮</button>
+        <button onClick={() => setI(0)} disabled={i === 0} aria-label="回到开头">⏮</button>
         <button onClick={() => setI(i - 1)} disabled={i === 0}>◀ 上一步</button>
         <span className="muted">{i + 1} / {steps.length}</span>
         <button className="primary" onClick={() => setI(i + 1)} disabled={i === steps.length - 1}>下一步 ▶</button>
-        <button onClick={() => setI(steps.length - 1)} disabled={i === steps.length - 1}>⏭</button>
+        <button onClick={() => setI(steps.length - 1)} disabled={i === steps.length - 1} aria-label="跳到结算">⏭</button>
       </div>
       <div className="panel">
         <h3>备注 / 复盘</h3>

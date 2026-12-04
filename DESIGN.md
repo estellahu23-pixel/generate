@@ -1,0 +1,95 @@
+# DESIGN.md — 德州扑克练习室 ("Ice Deck")
+
+This file is the source of truth for the look of the app. If `src/styles.css` drifts from it, this file wins.
+
+## Context
+- **Artifact:** a single-player training tool (an app, not a marketing site): a 6-max table, hand history with stats, and rules.
+- **Audience:** one person (the owner), on desktop and phone, using it for long sessions.
+- **Primary action:** decide Fold / Call / Raise quickly and read the hints.
+- **Adjectives:** calm, precise, premium, quiet, blue.
+- **Essence:** *ice-blue precision deck*.
+- **Brief:** "蓝色简约高级", choosing light ice blue over the dark green casino felt (felt reads as 土, i.e. tacky).
+
+## Aesthetic
+Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the information that matters: your hand, the pot, money won or lost, and the primary action.
+- **Rejected:** dark navy "pro terminal" (too heavy for long sessions) and a glassy fintech look (decorative).
+- **Signature move:** serif numerals (Fraunces) on crisp white cards and stack values, set against a flat ice-blue oval table with one hairline inner rail. There is no felt, no texture and no glow.
+
+## Typography
+- **Display / numerals / card ranks / wordmark:** Fraunces Variable, self-hosted (latin woff2).
+- **UI / body:** Instrument Sans Variable, self-hosted.
+- **CJK** falls back to PingFang SC / YaHei / Songti.
+- **Scale:** base 15px, ratio 1.2 (minor third). Sizes: 12, 13, 14 (minimum for controls), 15, 18, 22, 32.
+- Tabular numerals are on everywhere.
+
+## Color (OKLCH)
+- **Split:** 60 ice neutral, 30 navy ink, 10 cobalt.
+- **Accent:** cobalt `oklch(0.5 0.15 248)` ≈ #0066b3. It is kept at hue 248, below the indigo/violet band.
+- **Semantic colours:** success green (money won, winners), error red (money lost), and suit red/ink for the four suits.
+- **Colour is never the only signal:** amounts always carry a +/− sign, and winners are also labelled with a hand name.
+
+## Spacing, radius, shadow
+- **Spacing:** 4px base (4, 8, 12, 16, 24, 32, 48). Spacing is tight inside a seat or card and generous between panels.
+- **Radius:** two values only, 6px (controls, cards) and 14px (panels, seats).
+- **Shadow:** soft elevation only (`--elev-1`, `--elev-2`). A border and a shadow are never stacked on the same element.
+
+## Layout
+- **Desktop:** the table with the action bar sits on the left, and the hand log is a sticky panel on the right.
+- **Mobile:** a single column with the table first.
+- **History:** a stat grid, then a position strip, then a table. Numbers are right-aligned; text is left-aligned.
+
+## Components
+- **Buttons are ranked by importance, not by meaning:**
+  - Raise is filled cobalt (primary).
+  - Call is outlined in ink (secondary).
+  - Fold is a ghost button (tertiary).
+- **States:** every button has hover, active (1px press), focus-visible (2px cobalt outline) and disabled states.
+- **Presets** are quiet surface-2 chips.
+- **Cards:** white with a Fraunces rank. The back is cobalt with a white border and an inset hairline.
+- **Seats:**
+  - The active seat gets an accent ring.
+  - Folded seats fade to 45%.
+  - A winner's hand name turns green; losing hand names stay muted.
+
+## Motion
+- Timing: 120ms / 200ms, ease-out.
+- New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
+- `prefers-reduced-motion` keeps only an opacity fade and drops every movement.
+
+## Iconography
+A single spade glyph (the logo, favicon and app icon) in cobalt and white. Controls use text labels instead of an icon set. The ⏮ ⏭ replay buttons have aria-labels.
+
+## Imagery
+None. The cards and the table are the visuals.
+
+## Dark mode
+Not in scope (the owner chose light ice). If added later, design it from these tokens rather than inverting them.
+
+## Accessibility
+- Lighthouse Accessibility scores 100. Text meets AA (`--faint` was darkened to #677380).
+- Touch targets are 30px or larger.
+- Focus is visible on every control.
+- Language: `zh-CN`.
+
+## Tokens
+See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsource-variable/*` and are bundled by Vite.
+
+## Slop audit (2026-12-04)
+- **Passed:**
+  - no Inter/Roboto
+  - no purple gradient
+  - no gradient text
+  - no glassmorphism
+  - no glow
+  - no blob radius above 16px
+  - no stacked border plus shadow
+  - buttons ranked by importance
+  - numeric columns right-aligned with tabular-nums
+  - reduced motion honoured
+  - no console errors in the rendered checks of the table, result, history, replay, rules and mobile views
+- **Watch:**
+  - the accent sits near the edge of the blue/indigo band, so keep the hue at 250 or below
+  - the CJK text uses the platform font, not the brand faces
+
+## Changelog
+- **2026-12-04:** first version of the "Ice Deck" redesign, replacing the dark green felt.

@@ -15,7 +15,10 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <div className="logo">♠ 德州扑克练习室</div>
+        <div className="logo">
+          <svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M256 92C256 92 104 208 104 298c0 58 50 92 98 80 26-6 42-24 48-36-6 44-26 74-58 94h128c-32-20-52-50-58-94 6 12 22 30 48 36 48 12 98-22 98-80 0-90-152-206-152-206z" /></svg>
+          德州扑克练习室
+        </div>
         <nav>
           <button className={tab === 'play' ? 'active' : ''} onClick={() => setTab('play')}>牌桌</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>手牌记录</button>
