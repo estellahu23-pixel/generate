@@ -415,6 +415,7 @@ function deckSession(o){
   draw();
 }
 const tReading=(S,picked,q)=>`${q?`<p class="q">「${esc(q)}」</p>`:''}`+picked.map((p,i)=>{const c=TAROT[p.id];return`<div class="item"><div class="pos">${S.p[i]}</div><div><b>${c.nm}</b><span class="tag${p.rev?' r':''}">${p.rev?'逆位':'正位'}</span><span class="tag">${c.tag}</span><p class="kw">${p.rev?c.rv:c.up}</p></div></div>`}).join('');
+deckSession({kind:'tarot',sel:'#tsp',go:'#tgo',q:'#tq',table:'#tTable',read:'#tRead',spreads:TSP,size:78,rev:()=>$('#trev').checked&&rnd(2)===1,pickVal:c=>({id:c.id,rev:c.rev}),render:p=>tCard(TAROT[p.id],p.rev),reading:tReading});
 /* ---------- lenormand data (法系 Rana 40 张，依据你的雷诺曼资料) ---------- */
 const LEN=[
 ['骑手','♥9',0,'中性','信息传递、新开始、短途行动、新男性桃花、快速到来','男性桃花','1 天 / 1 周 / 1 个月'],
