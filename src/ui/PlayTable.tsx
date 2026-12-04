@@ -23,7 +23,8 @@ export const LINEUPS: Record<string, { label: string; styles: BotStyle[] }> = {
 };
 
 const TABLE_KEY = 'poker.table.v1';
-interface SavedTable { stacks: number[]; button: number; handNo: number; game: GameState | null; session: { hands: number; net: number } }
+/** handLineup: the opponents the current hand was dealt with; a new choice waits for the next hand. */
+interface SavedTable { stacks: number[]; button: number; handNo: number; game: GameState | null; session: { hands: number; net: number }; handLineup?: string }
 function loadTable(): SavedTable | null {
   try {
     const t = JSON.parse(localStorage.getItem(TABLE_KEY) || 'null');
@@ -47,7 +48,6 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setSettings(s);
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   };
-  const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...LINEUPS[settings.lineup].styles], [settings.lineup]);
 
   // Table state survives page refreshes (stacks, button, the hand in progress, session totals).
   const [saved] = useState(loadTable);
@@ -56,13 +56,18 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
   const [handNo, setHandNo] = useState(saved?.handNo ?? 0);
   const [game, setGame] = useState<GameState | null>(saved?.game ?? null);
   const [session, setSession] = useState(saved?.session ?? { hands: 0, net: 0 });
+  const [handLineup, setHandLineup] = useState(saved?.handLineup && LINEUPS[saved.handLineup] ? saved.handLineup : settings.lineup);
+  // The opponents of the hand on the table; a different choice in the menu applies from the next hand.
+  const lineup = game ? handLineup : settings.lineup;
+  const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...LINEUPS[lineup].styles], [lineup]);
+  const pendingLineup = !!game && settings.lineup !== handLineup;
   // A finished hand restored from storage was already saved to the history.
   const savedHand = useRef(saved?.game?.result ? saved.game.handNo : -1);
 
   useEffect(() => {
-    const t: SavedTable = { stacks, button, handNo, game, session };
+    const t: SavedTable = { stacks, button, handNo, game, session, handLineup };
     localStorage.setItem(TABLE_KEY, JSON.stringify(t));
-  }, [stacks, button, handNo, game, session]);
+  }, [stacks, button, handNo, game, session, handLineup]);
 
   const resetTable = () => {
     if (game && !game.result && !confirm('这手牌还没打完，确定要重新开局吗？（已保存的手牌记录不受影响）')) return;
@@ -84,6 +89,7 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setStacks(st);
     setButton(btn);
     setHandNo(handNo + 1);
+    setHandLineup(settings.lineup);
     setGame(startHand(st.map((s, i) => ({ name: NAMES[i], stack: s })), btn, SB, BB, handNo + 1));
   };
 
@@ -194,9 +200,10 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
         <div className="toolbar">
           <label>
             对手：
-            <select value={settings.lineup} onChange={(e) => set({ lineup: e.target.value })} disabled={!!game && !game.result}>
+            <select value={settings.lineup} onChange={(e) => set({ lineup: e.target.value })}>
               {Object.entries(LINEUPS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
+            {pendingLineup && <span className="toolbar-note">下一手生效</span>}
           </label>
           <label title="行动前显示 GTO 范围和胜率"><input type="checkbox" checked={settings.hints} onChange={(e) => set({ hints: e.target.checked })} /> 显示提示</label>
           <label title="每次行动后点评，这手结束后总结"><input type="checkbox" checked={settings.coach} onChange={(e) => set({ coach: e.target.checked })} /> 教练点评</label>

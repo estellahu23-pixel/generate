@@ -144,6 +144,7 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin-bottom: var(--s4); font-size: var(--fs-sm); }
 .toolbar label { display: flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+.toolbar-note { font-size: var(--fs-xs); color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: var(--r-sm); white-space: nowrap; }
 .session { margin-left: auto; color: var(--muted); }
 .session b { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; margin-left: 2px; }
 
