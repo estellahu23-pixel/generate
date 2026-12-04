@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Drill from './Drill';
+import { WhyList } from './questions';
+import { whyLines } from '../gto/explain';
 import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 /** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
@@ -181,6 +183,7 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
                   {spot.call.size > 0 && <div><span>{spot.callLabel}</span><b>{pct(selected.call)}</b></div>}
                   <div><span>Fold</span><b>{pct(selected.fold)}</b></div>
                 </div>
+                <WhyList lines={whyLines(spot, hand)} />
               </div>
             ) : (
               <p className="muted">点表格里的任意一手牌，查看具体频率。</p>

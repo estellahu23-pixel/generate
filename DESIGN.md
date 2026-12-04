@@ -144,6 +144,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added a "为什么" block (surface-2 panel with accent bullets) to range answers and the chart's hand panel. Fixed the why-chip in the daily session picking up the coach report's leak-list styles (the modifier classes are now `why-*`).
 - 2026-12-04: raised the type scale by one step (base 15 → 16px, smallest 12 → 13px) after feedback that text was hard to read, and raised the 10–11px labels to 12px.
 - 2026-12-04: added the Today tab (daily session, spaced-repetition review deck, heatmap and learning path), and extracted the question cards into shared components.
 - 2026-12-04: added the postflop fundamentals drills page (翻后训练).

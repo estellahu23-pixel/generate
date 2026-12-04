@@ -2,6 +2,7 @@ import { EquityCalc, PlayerSpec } from '../engine/calc';
 import { Card, handLabel } from '../engine/cards';
 import { GameState, LoggedAction, positionName, Street } from '../engine/game';
 import { Answer, grade } from '../gto/drill';
+import { whyLines } from '../gto/explain';
 import { freqOf, Position, rangeText, SPOT_BY_ID, Spot, spotFor } from '../gto/ranges';
 import type { HandRecord } from '../storage';
 
@@ -107,7 +108,7 @@ export function gradePreflop(c: HandCtx, index: number): Decision | null {
   if (v === 'mixed') return { index, street: 'preflop', verdict: 'ok', title: `${did}`, detail: `可以，但范围表主要是 ${chart}。`, spotId: spot.id, hand };
   return {
     index, street: 'preflop', verdict: 'mistake', title: `${did}`,
-    detail: `范围表：${chart}。${look.caveat ?? ''}`,
+    detail: `范围表：${chart}。${whyLines(spot, hand)[0]}${look.caveat ? ` ${look.caveat}` : ''}`,
     leak: preflopLeak(spot.kind, ans, f), spotId: spot.id, hand,
   };
 }

@@ -1,0 +1,124 @@
+import { RANKS } from '../engine/cards';
+import { freqOf, Freq, Spot, spotTotals } from './ranges';
+
+/*
+ * Plain-language reasons behind a chart decision. Three angles, all derived from the chart itself
+ * or from simple facts about the hand, never invented numbers:
+ *   1. where the hand sits in its family (e.g. suited one-gappers) relative to the range boundary;
+ *   2. what this kind of hand is good or bad at;
+ *   3. what the position and the action so far mean for how wide to play.
+ */
+
+type Fam = { name: string; hands: string[] }; // strongest first
+
+const label = (hi: number, lo: number, suited: boolean) =>
+  hi === lo ? `${RANKS[hi]}${RANKS[lo]}` : `${RANKS[hi]}${RANKS[lo]}${suited ? 's' : 'o'}`;
+
+export function parseHand(h: string) {
+  const hi = RANKS.indexOf(h[0]), lo = RANKS.indexOf(h[1]);
+  return { hi, lo, pair: hi === lo, suited: h[2] === 's', gap: hi - lo - 1 };
+}
+
+const RANK_CN: Record<string, string> = { A: 'A', K: 'K', Q: 'Q', J: 'J', T: '10' };
+const rn = (i: number) => RANK_CN[RANKS[i]] ?? RANKS[i];
+
+export function familyOf(hand: string): Fam {
+  const { hi, lo, pair, suited, gap } = parseHand(hand);
+  if (pair) return { name: '口袋对子', hands: Array.from({ length: 13 }, (_, i) => label(12 - i, 12 - i, false)) };
+  // Small/medium suited connectors and gappers are played for straights and flushes, so compare along the diagonal.
+  if (suited && gap <= 2 && hi <= 8) {
+    const names = ['同花连张（如 98s、76s）', '同花隔一张（如 97s、86s）', '同花隔两张（如 96s、85s）'];
+    const hands: string[] = [];
+    for (let h = 12; h - gap - 1 >= 0; h--) hands.push(label(h, h - gap - 1, true));
+    return { name: names[gap], hands };
+  }
+  // Otherwise: same top card and suitedness, kicker going down.
+  const hands: string[] = [];
+  for (let k = hi - 1; k >= 0; k--) hands.push(label(hi, k, suited));
+  void lo;
+  return { name: `${rn(hi)} 带${suited ? '同花' : '不同花'}踢脚的牌（${RANKS[hi]}x${suited ? 's' : 'o'}）`, hands };
+}
+
+const cont = (f: Freq) => f.raise + f.call;
+const bestOf = (f: Freq): keyof Freq => (f.raise >= f.call && f.raise >= f.fold ? 'raise' : f.call >= f.fold ? 'call' : 'fold');
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+function familyLine(spot: Spot, hand: string): string | null {
+  const fam = familyOf(hand);
+  const f = freqOf(spot, hand);
+  const playing = fam.hands.filter((h) => cont(freqOf(spot, h)) >= 0.5);
+  const idx = fam.hands.indexOf(hand);
+  const weakest = [...fam.hands].reverse().find((h) => cont(freqOf(spot, h)) >= 0.5);
+  if (bestOf(f) === 'fold') {
+    if (!playing.length) return `同类的${fam.name}在这个场景全部弃掉。`;
+    const above = fam.hands.slice(0, idx).reverse().find((h) => cont(freqOf(spot, h)) >= 0.5);
+    if (!above) return `同类的${fam.name}里，这个场景玩的是 ${playing.slice(0, 3).join('、')} 这些，${hand} 不在其中。`;
+    const mixed = cont(f) > 0.05 ? `（${hand} 偶尔也玩，约 ${pct(cont(f))}）` : '';
+    const steps = idx - fam.hands.indexOf(above);
+    const between = fam.hands.slice(fam.hands.indexOf(above) + 1, idx);
+    return steps === 1
+      ? `同类的${fam.name}，这个场景只玩到 ${above}，${hand} 比它低一档，刚好在线下面${mixed}。`
+      : `同类的${fam.name}，这个场景只玩到 ${above}，中间的 ${between.join('、')} 都已经弃了，${hand} 更弱${mixed}。`;
+  }
+  if (weakest && weakest !== hand && fam.hands.indexOf(weakest) > idx) {
+    return `同类的${fam.name}，这个场景一直玩到 ${weakest}，${hand} 在范围里面。`;
+  }
+  return `${hand} 是同类的${fam.name}里还在范围内最弱的一手，属于边缘牌。`;
+}
+
+function handLine(hand: string): string {
+  const { hi, lo, pair, suited, gap } = parseHand(hand);
+  const T = 8, J = 9, A = 12;
+  if (pair) {
+    if (hi >= 10) return '大对子翻牌前就领先绝大多数手牌，要加注拿价值，不能让别人便宜看牌。';
+    if (hi >= 7) return '中对子有一定摊牌价值，但 Flop 经常出现高牌，打得太大会被压制；主要靠位置和中 Set。';
+    return '小对子主要靠中三条（Set）赚钱，Flop 中 Set 的概率只有约 12%，没中就很难继续，所以需要便宜入池、后手筹码深。';
+  }
+  if (hi === A && suited && lo <= 3) return '同花 A 带小牌有坚果同花和轮子顺（A-5）的潜力，A 还能阻断对手的 AA、AK，所以经常被用来 3Bet 诈唬。';
+  if (hi === A && !suited && lo <= 7) return 'A 带小踢脚的不同花牌，中了 A 也常被 AK、AQ 这类更大踢脚压制（Domination），又没有同花潜力。';
+  if (lo >= T) return suited ? '两张大牌又同花，中顶对时踢脚好，还有同花和顺子潜力，是很强的起手牌。' : '两张大牌，中顶对时踢脚好；不同花少了同花潜力，比同花版本弱一些。';
+  if (hi >= J && !suited) return `${rn(hi)} 带小踢脚的不同花牌，中了 ${rn(hi)} 也常输给踢脚更大的同类牌（Domination），是最容易亏钱的一类牌。`;
+  if (hi >= J && suited) return `同花让它多了约 3% 的胜率和成同花的可能，但踢脚小，中了 ${rn(hi)} 也怕被压制。`;
+  if (suited && gap <= 2) return '同花连张/隔张的价值在于成顺子和同花的潜力，但翻牌前大多是空气，适合在有位置、底池便宜、筹码深的时候玩。';
+  if (suited) return '同花但两张牌离得远，顺子潜力小，主要靠同花，整体偏弱。';
+  return '不同花、不连张，成大牌的潜力很小，一般直接弃掉。';
+}
+
+const BEHIND: Record<string, number> = { UTG: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 };
+
+function contextLine(spot: Spot): string {
+  const t = spotTotals(spot);
+  if (spot.kind === 'rfi') {
+    const n = BEHIND[spot.hero];
+    if (spot.hero === 'SB') return `SB 只需要打过 BB 一个人，所以范围很宽（约 ${pct(1 - t.fold)} 的牌）；但翻牌后永远没有位置。`;
+    return `${spot.hero} 后面还有 ${n} 个人没说话，${n >= 4 ? '有人拿到强牌 3Bet、或者你翻牌后没位置的机会很大，所以范围要紧' : n === 3 ? '范围可以比前位宽一些' : '只剩盲注，偷盲很划算，范围可以很宽'}（这张表大约开 ${pct(1 - t.fold)} 的牌）。`;
+  }
+  if (spot.kind === 'vsOpen') {
+    const early = spot.villain === 'UTG' || spot.villain === 'HJ';
+    const parts: string[] = [];
+    parts.push(`${spot.villain} 的开池范围${early ? '很紧，你需要更强的牌才能继续' : '比较宽，可以用更多牌反击或防守'}`);
+    if (spot.hero === 'BB') parts.push('你在 BB 已经投入 1BB，补一点就能看 Flop，价格好，所以防守范围比其他位置宽；但翻牌后没有位置');
+    else if (spot.hero === 'SB') parts.push('SB 翻牌后没有位置，后面还有 BB，所以一般不平跟，要么 3Bet 要么弃');
+    else parts.push('你在他后面，翻牌后有位置，这是平跟的主要理由');
+    return `${parts.join('；')}。这张表总共继续约 ${pct(1 - t.fold)}（3Bet ${pct(t.raise)}）。`;
+  }
+  return `被 3Bet 后底池已经很大，对手的范围也很强。继续的牌要么够强能 4Bet，要么有位置、可玩性好能跟注；这张表大约继续 ${pct(1 - t.fold)} 的牌。`;
+}
+
+/** Extra line on raise vs call when both are in play. */
+function raiseCallLine(spot: Spot, hand: string): string | null {
+  if (spot.kind === 'rfi') return null;
+  const f = freqOf(spot, hand);
+  const { hi, lo, pair, suited } = parseHand(hand);
+  if (f.raise >= 0.5) {
+    if ((pair && hi >= 10) || (hi === 12 && lo >= 10)) return `用 ${spot.raiseLabel} 是为了拿价值：这手牌比对手的大部分范围强，要把底池做大。`;
+    if ((pair && hi >= 8) || lo >= 8) return `这手牌够强，${spot.raiseLabel} 既能从更差的牌那里拿价值，又能拿到主动权；平跟的话，后面的人还可能再加注挤压（Squeeze）你。`;
+    return `这手牌用 ${spot.raiseLabel} 主要是半诈唬：对手弃牌就直接赢下底池，被跟注时还有${suited ? '同花、' : ''}顺子等可玩性。`;
+  }
+  if (f.call >= 0.5 && f.raise > 0) return `也可以偶尔 ${spot.raiseLabel}（${pct(f.raise)}），但它不够强到总是加注，平跟能保留对手范围里更弱的牌。`;
+  return null;
+}
+
+export function whyLines(spot: Spot, hand: string): string[] {
+  return [familyLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
+}

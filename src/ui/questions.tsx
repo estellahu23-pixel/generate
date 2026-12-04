@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Card } from '../engine/cards';
 import { Answer, grade, Question, situation, Verdict } from '../gto/drill';
+import { whyLines } from '../gto/explain';
 import { freqOf, SPOT_BY_ID } from '../gto/ranges';
 import { PQuestion, PTYPES } from '../postflop/drills';
 import { CardView } from './common';
@@ -107,10 +108,20 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
           <FreqBar f={f} className="lg" />
           <div className="drill-freqs">{describeFreq(spot, f)}</div>
           <p className="drill-explain">{explainRange(verdict, answer, f, spot.raiseLabel)}</p>
+          <WhyList lines={whyLines(spot, q.hand)} />
           <NextRow onNext={onNext} label={nextLabel} extra={extra} />
         </div>
       )}
     </section>
+  );
+}
+
+export function WhyList({ lines }: { lines: string[] }) {
+  return (
+    <div className="why">
+      <div className="why-title">为什么</div>
+      <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+    </div>
   );
 }
 

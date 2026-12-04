@@ -320,7 +320,7 @@ function Runner({ s, setS, streakNow, goal, todayN }: {
 
   const cur = s.current;
   const slot = s.slots[s.i];
-  const tag = <span className={`why-chip ${slot.why}`}>{WHY[slot.why]}</span>;
+  const tag = <span className={`why-chip why-${slot.why}`}>{WHY[slot.why]}</span>;
   const last = s.i === n - 1;
   return (
     <div className="today">

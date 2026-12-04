@@ -441,6 +441,10 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .drill-result.mixed .verdict-mark { background: var(--muted); }
 .drill-freqs { margin-top: var(--s2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .drill-explain { color: var(--muted); font-size: var(--fs-sm); line-height: 1.7; margin: var(--s2) 0 var(--s4); }
+.why { background: var(--surface-2); border-radius: var(--r-sm); padding: var(--s3) var(--s4); margin: 0 0 var(--s4); }
+.why-title { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; color: var(--muted); margin-bottom: var(--s1); }
+.why ul { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s1); font-size: var(--fs-sm); line-height: 1.7; }
+.why li::marker { color: var(--accent); }
 .drill-next { display: flex; align-items: center; gap: var(--s4); }
 .drill-next button.primary { min-height: 44px; padding: 10px 22px; display: inline-flex; align-items: center; gap: var(--s2); }
 .drill-stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
@@ -733,8 +737,8 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .done-stats b { font-family: var(--font-display); font-size: 2.5rem; font-weight: 600; line-height: 1.1; }
 .done-stats span { font-size: var(--fs-xs); color: var(--muted); }
 .why-chip { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-right: var(--s2); vertical-align: 1px; color: var(--muted); background: var(--surface-2); }
-.why-chip.review { color: var(--accent); background: var(--accent-soft); }
-.why-chip.leak { color: var(--error); background: oklch(0.95 0.03 25); }
+.why-chip.why-review { color: var(--accent); background: var(--accent-soft); }
+.why-chip.why-leak { color: var(--error); background: oklch(0.95 0.03 25); }
 @media (max-width: 1000px) {
   .today-top { grid-template-columns: 1fr; }
 }
