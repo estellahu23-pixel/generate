@@ -52,6 +52,13 @@ describe('sync merge', () => {
     expect(mergeSnapshots(null, s, s)).toEqual(s);
   });
 
+  test('a best score keeps the higher value while the run count adds up', () => {
+    const base = { 'poker.speed.v1': { best: 10, runs: 2 } };
+    const local = { 'poker.speed.v1': { best: 14, runs: 3 } };
+    const remote = { 'poker.speed.v1': { best: 12, runs: 4 } };
+    expect(mergeSnapshots(base, local, remote)).toEqual({ 'poker.speed.v1': { best: 14, runs: 5 } });
+  });
+
   test('a key removed on one side stays removed', () => {
     expect(mergeSnapshots({ k: [1] }, {}, { k: [1] })).toEqual({});
   });

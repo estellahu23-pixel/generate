@@ -5,7 +5,10 @@ import { equityVsRandom, preflopPercentile } from '../engine/equity';
 import {
   applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES,
 } from '../engine/game';
-import { ctxFromGame, Decision, gradePostflop, gradePreflop } from '../coach/coach';
+import { ctxFromGame, Decision, gradePostflop, gradePreflop, villainRange } from '../coach/coach';
+import { EquityCalc, PlayerSpec } from '../engine/calc';
+import { OPP_BY_TAG } from '../opponents/types';
+import { drawsOf, drawText, madeHand, rule24 } from '../postflop/hand';
 import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
 import { learnFromHand } from '../train/record';
@@ -256,7 +259,7 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
             <ul className="coach-list"><DecisionItem d={lastDecision} onOpenRange={onOpenRange} /></ul>
           </div>
         )}
-        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} />}
+        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} styles={styles} />}
         <HandLog game={game} />
       </aside>
     </div>
@@ -328,21 +331,37 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
   );
 }
 
-function Hints({ game, onOpenRange }: { game: GameState; onOpenRange: (f: RangeFocus) => void }) {
+function Hints({ game, onOpenRange, styles }: { game: GameState; onOpenRange: (f: RangeFocus) => void; styles: (BotStyle | 'hero')[] }) {
   const hero = game.players[0];
-  const opponents = game.players.filter((p) => !p.folded && p.seat !== 0).length;
+  const live = game.players.filter((p) => !p.folded && p.seat !== 0);
+  const opponents = live.length;
   const boardKey = game.board.join(',');
-  const equity = useMemo(
-    () => equityVsRandom(hero.hole, game.board, Math.max(1, opponents), 2000),
+  const post = game.board.length >= 3;
+  // Equity against what the opponents' preflop actions say they hold (6-max charts), or random hands.
+  const eq = useMemo(() => {
+    const random = equityVsRandom(hero.hole, game.board, Math.max(1, opponents), 2000);
+    if (!post || !opponents) return { value: random, vsRange: false };
+    const ctx = ctxFromGame(game);
+    const ranges = live.map((p) => villainRange(ctx, p.seat));
+    if (ranges.every((r) => !r)) return { value: random, vsRange: false };
+    try {
+      const specs: PlayerSpec[] = [{ kind: 'cards', cards: hero.hole }, ...ranges.map((text) => ({ kind: 'range' as const, text }))];
+      return { value: new EquityCalc(specs, game.board, 2000).runAll().equity[0], vsRange: true };
+    } catch {
+      return { value: random, vsRange: false };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [game.handNo, boardKey, opponents],
-  );
+  }, [game.handNo, boardKey, opponents]);
   const pos = positionName(0, game.button);
   const label = handLabel(hero.hole[0], hero.hole[1]);
   const pct = preflopPercentile(hero.hole[0], hero.hole[1]);
   const legal = game.toAct === 0 ? legalActions(game) : null;
   const pot = potSize(game);
   const chart = game.street === 'preflop' && game.toAct === 0 ? spotForGame(game) : null;
+  const made = post ? madeHand(hero.hole, game.board) : null;
+  const draws = post && game.board.length < 5 ? drawsOf(hero.hole, game.board) : null;
+  const need = legal && legal.callAmount > 0 ? legal.callAmount / (pot + legal.callAmount) : null;
+  const P = (x: number) => `${(x * 100).toFixed(0)}%`;
 
   return (
     <div className="panel hints">
@@ -365,23 +384,66 @@ function Hints({ game, onOpenRange }: { game: GameState; onOpenRange: (f: RangeF
         );
       })()}
       {chart && !chart.spot && <div className="hint-note">{chart.reason}</div>}
+
+      {made && (
+        <div className="hint-block">
+          <div className="hint-label">你现在的牌</div>
+          <div className="hint-main">{made.text}</div>
+        </div>
+      )}
+      {draws && draws.kind !== 'none' && (
+        <div className="hint-block">
+          <div className="hint-label">听牌</div>
+          <div className="hint-main">{drawText(draws)}</div>
+          <div className="hint-sub">
+            2/4 法则：下一张约 {rule24(draws.outs.length, 1)}%
+            {game.board.length === 3 && <>，到 River 约 {rule24(draws.outs.length, 2)}%（只在全下、一定能看到两张时用）</>}
+          </div>
+        </div>
+      )}
+
       <div className="hint-row">
-        <span>Equity（对 {opponents} 个随机手牌）</span>
-        <b>{(equity * 100).toFixed(1)}%</b>
+        <span>Equity（{eq.vsRange ? `对 ${opponents} 个对手可能的范围` : `对 ${opponents} 个随机手牌`}）</span>
+        <b>{(eq.value * 100).toFixed(1)}%</b>
       </div>
-      {legal && legal.callAmount > 0 && (
+      {need !== null && legal && (
         <>
           <div className="hint-row">
             <span>Pot Odds（需要的 Equity）</span>
-            <b>{((legal.callAmount / (pot + legal.callAmount)) * 100).toFixed(1)}%</b>
+            <b>{(need * 100).toFixed(1)}%</b>
           </div>
+          {post && <div className={`hint-verdict ${eq.value >= need ? 'ok' : 'bad'}`}>
+            {eq.value >= need + 0.05
+              ? `胜率 ${P(eq.value)} 高于需要的 ${P(need)}，跟注长期是赚的。`
+              : eq.value >= need
+                ? `胜率 ${P(eq.value)} 刚好够（需要 ${P(need)}），跟或弃差别不大。`
+                : `胜率 ${P(eq.value)} 低于需要的 ${P(need)}，${game.street === 'river' ? '跟注长期亏钱' : '光靠胜率不够跟，除非对手常诈唬或后面能多赢'}。`}
+          </div>}
           <div className="hint-note">
             Call {fmtBB(legal.callAmount, game.bb)} 去赢 {fmtBB(pot, game.bb)}。
-            Equity 高于 Pot Odds 时 Call 才长期赚钱。注意：对手 Bet 时手牌通常比随机牌强，实际 Equity 会更低。
+            {eq.vsRange ? '范围按对手翻前的动作从范围表估计，没算他翻后的下注：他下注后通常比这更强。' : '对手 Bet 时手牌通常比随机牌强，实际 Equity 会更低。'}
           </div>
         </>
       )}
-      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是对随机手牌的模拟结果。</div>
+
+      {live.length > 0 && (
+        <div className="hint-block">
+          <div className="hint-label">还在牌局里的对手</div>
+          <ul className="hint-opps">
+            {live.map((p) => {
+              const st = styles[p.seat];
+              const o = st !== 'hero' ? OPP_BY_TAG.get(BOT_PROFILES[st].label) : undefined;
+              return (
+                <li key={p.seat}>
+                  <b>{p.name}</b> <span className="hint-tag">{o ? o.name : st !== 'hero' ? BOT_PROFILES[st].label : ''}</span>
+                  {o && <div className="hint-sub">{o.vs}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是模拟结果。</div>
     </div>
   );
 }

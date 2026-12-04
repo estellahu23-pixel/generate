@@ -1,4 +1,6 @@
 import { positionQuestion } from '../position/quiz';
+import { oppReadQuestion } from '../opponents/types';
+import { drawQuestion, handNameQuestion } from './reading';
 import type { TableSize } from '../position/seats';
 import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
@@ -13,12 +15,14 @@ import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit' | 'turncard' | 'barrel' | 'vsbarrel' | 'position';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit' | 'turncard' | 'barrel' | 'vsbarrel' | 'position' | 'handname' | 'draw' | 'oppread';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
   { type: 'position', name: '位置', group: '基础', desc: '谁先说话、谁有位置、下一手坐哪' },
+  { type: 'handname', name: '认牌型', group: '读牌', desc: '你手里两张加公共牌，最好的五张是什么' },
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
   { type: 'nuts', name: '找 Nuts', group: '读牌', desc: '这个牌面上可能的最大牌型' },
+  { type: 'draw', name: '认听牌', group: '读牌', desc: '你在听同花还是顺子，有几张 Outs' },
   { type: 'outs', name: '数 Outs', group: '读牌', desc: '下一张牌有几张能让你反超' },
   { type: 'equity', name: '胜率直觉', group: '算数', desc: '常见翻前对抗的胜率，比如对子对两张高牌' },
   { type: 'rule24', name: '2/4 法则', group: '算数', desc: '用 Outs 估算胜率' },
@@ -33,6 +37,7 @@ export const PTYPES: { type: PType; name: string; group: string; desc: string }[
   { type: 'barrel', name: '转牌第二枪', group: '实战', desc: '翻牌下注被跟后，转牌继续下注还是放弃' },
   { type: 'vsbarrel', name: '面对第二枪', group: '实战', desc: '对手转牌又下注，弃、跟还是加' },
   { type: 'riversize', name: '河牌下注尺寸', group: '实战', desc: '面对不同对手，River 该 Check 还是下多大' },
+  { type: 'oppread', name: '认对手', group: '实战', desc: '从数据和表现判断对手是哪一类' },
   { type: 'exploit', name: '对手调整', group: '实战', desc: '跟注站、紧的人、疯狂玩家各自怎么打' },
 ];
 
@@ -425,7 +430,7 @@ function riverSize(rng: Rng): PQuestion {
   };
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion, turncard: turnCardQuestion, barrel: barrelQuestion, vsbarrel: vsBarrelQuestion, position: positionQuestion };
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion, turncard: turnCardQuestion, barrel: barrelQuestion, vsbarrel: vsBarrelQuestion, position: positionQuestion, handname: handNameQuestion, draw: drawQuestion, oppread: oppReadQuestion };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);

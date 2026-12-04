@@ -85,12 +85,12 @@ describe('learning path', () => {
   it('starts at the first stage and focuses its drills', () => {
     const p = evaluatePath(empty);
     expect(p.current).toBe(0);
-    expect(focusKeys(p)).toEqual(['post:showdown', 'post:nuts']);
+    expect(focusKeys(p)).toEqual(['post:handname', 'post:showdown', 'post:nuts']);
   });
 
   it('moves on once every milestone of a stage is met', () => {
     const log: LogEntry[] = [];
-    for (const k of ['post:showdown', 'post:nuts']) for (let i = 0; i < 20; i++) log.push({ t: i, k, ok: 1 });
+    for (const k of ['post:handname', 'post:showdown', 'post:nuts']) for (let i = 0; i < 20; i++) log.push({ t: i, k, ok: 1 });
     const notRead = evaluatePath({ ...empty, log, visited: new Set(['rules']) });
     expect(notRead.stages[0].done).toBe(false); // the guide chapters are part of the stage
     const p = evaluatePath({ ...empty, log, visited: new Set(['rules', 'guide:g-basics', 'guide:g-read']) });
@@ -101,7 +101,7 @@ describe('learning path', () => {
 
   it('volume without accuracy is not enough', () => {
     const log: LogEntry[] = Array.from({ length: 20 }, (_, i) => ({ t: i, k: 'post:showdown', ok: (i % 2) as 0 | 1 }));
-    const s = evaluatePath({ ...empty, log }).stages[0].reqs.find((r) => r.req.kind === 'acc')!;
+    const s = evaluatePath({ ...empty, log }).stages[0].reqs.find((r) => r.req.kind === 'acc' && r.req.keys.includes('post:showdown'))!;
     expect(s.done).toBe(false);
     expect(s.frac).toBeGreaterThan(0.5);
     expect(s.frac).toBeLessThan(1);

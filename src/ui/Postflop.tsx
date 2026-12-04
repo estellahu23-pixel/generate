@@ -3,6 +3,7 @@ import { emptyPStats, loadPStats, nextPQuestion, PQuestion, PStats, PType, PTYPE
 import { guideLinkFor } from '../learn/preflop-guide';
 import { recordPost } from '../train/record';
 import BoardLab from './BoardLab';
+import Speed from './Speed';
 import { PostflopQuestionCard } from './questions';
 
 const TYPES_KEY = 'poker.postDrillTypes.v1';
@@ -18,6 +19,7 @@ function loadTypes(): PType[] {
 }
 
 const MODE_KEY = 'poker.postflopMode.v1';
+type Mode = 'drill' | 'speed' | 'lab';
 
 /** Open the drill on the next visit with only these question types selected. */
 export function focusPostflop(types: PType[]) {
@@ -26,15 +28,16 @@ export function focusPostflop(types: PType[]) {
 }
 
 export default function Postflop({ onLearn }: { onLearn: (id: string) => void }) {
-  const [mode, setModeState] = useState<'drill' | 'lab'>(() => (localStorage.getItem(MODE_KEY) === 'lab' ? 'lab' : 'drill'));
-  const setMode = (m: 'drill' | 'lab') => { localStorage.setItem(MODE_KEY, m); setModeState(m); };
+  const [mode, setModeState] = useState<Mode>(() => { const m = localStorage.getItem(MODE_KEY); return m === 'lab' || m === 'speed' ? m : 'drill'; });
+  const setMode = (m: Mode) => { localStorage.setItem(MODE_KEY, m); setModeState(m); };
   const sw = (
     <div className="seg-group mode-switch" role="tablist" aria-label="模式">
       <button role="tab" aria-selected={mode === 'drill'} className={mode === 'drill' ? 'active' : ''} onClick={() => setMode('drill')}>练习</button>
+      <button role="tab" aria-selected={mode === 'speed'} className={mode === 'speed' ? 'active' : ''} onClick={() => setMode('speed')}>限时速练</button>
       <button role="tab" aria-selected={mode === 'lab'} className={mode === 'lab' ? 'active' : ''} onClick={() => setMode('lab')}>牌面分析器</button>
     </div>
   );
-  return <>{sw}{mode === 'lab' ? <BoardLab /> : <PostflopDrill onLearn={onLearn} />}</>;
+  return <>{sw}{mode === 'lab' ? <BoardLab /> : mode === 'speed' ? <Speed /> : <PostflopDrill onLearn={onLearn} />}</>;
 }
 
 function PostflopDrill({ onLearn }: { onLearn: (id: string) => void }) {

@@ -32,6 +32,7 @@ export const STAGES: Stage[] = [
     reqs: [
       { kind: 'visit', label: '读一遍「规则与术语」', page: 'rules' },
       READ('翻后的基本词、读牌', 'g-basics', 'g-read'),
+      { kind: 'acc', label: '认牌型', keys: [P('handname')], n: 20, acc: 0.9 },
       { kind: 'acc', label: '谁赢', keys: [P('showdown')], n: 20, acc: 0.85 },
       { kind: 'acc', label: '找 Nuts', keys: [P('nuts')], n: 20, acc: 0.8 },
     ],
@@ -69,6 +70,7 @@ export const STAGES: Stage[] = [
       READ('算数', 'g-math'),
       { kind: 'acc', label: '胜率直觉', keys: [P('equity')], n: 30, acc: 0.8 },
       { kind: 'acc', label: 'Pot Odds', keys: [P('potodds')], n: 20, acc: 0.9 },
+      { kind: 'acc', label: '认听牌', keys: [P('draw')], n: 20, acc: 0.85 },
       { kind: 'acc', label: '2/4 法则', keys: [P('rule24')], n: 20, acc: 0.9 },
       { kind: 'acc', label: 'MDF', keys: [P('mdf')], n: 20, acc: 0.85 },
       { kind: 'acc', label: '跟还是弃', keys: [P('callfold')], n: 20, acc: 0.85 },
@@ -150,7 +152,8 @@ export const STAGES: Stage[] = [
     id: 'exploit', title: '针对对手调整',
     why: '线下对手各有毛病：跟注站不弃牌、紧的人只用好牌加注、疯狂玩家乱诈唬。认出来、记下来、针对性地改打法，比背范围表赚得多。',
     reqs: [
-      READ('对手调整', 'g-exploit'),
+      READ('认识对手类型、对手调整', 'g-types', 'g-exploit'),
+      { kind: 'acc', label: '认对手', keys: [P('oppread')], n: 20, acc: 0.8 },
       { kind: 'acc', label: '对手调整', keys: [P('exploit')], n: 30, acc: 0.8 },
       { kind: 'notes', label: '给 3 个常见对手记笔记', n: 3 },
     ],

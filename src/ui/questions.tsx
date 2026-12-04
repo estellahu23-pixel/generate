@@ -142,7 +142,7 @@ function explainRange(v: Verdict, a: Answer, f: { raise: number; call: number; f
 
 // ---------------- Postflop question ----------------
 
-function CardRow({ label, cards, best }: { label: string; cards: Card[]; best?: Card[] }) {
+export function CardRow({ label, cards, best }: { label: string; cards: Card[]; best?: Card[] }) {
   return (
     <div className="pf-row">
       <span className="pf-label">{label}</span>

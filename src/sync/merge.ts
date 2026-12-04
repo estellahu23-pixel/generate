@@ -76,7 +76,8 @@ export function merge3(base: J, local: J, remote: J, key = ''): J {
   if (remote === undefined) return local;
 
   if (typeof local === 'number' && typeof remote === 'number') {
-    if (key === 'bestStreak') return Math.max(local, remote);
+    // Records keep the higher value; every other number is a counter and adds up.
+    if (key === 'bestStreak' || key === 'best') return Math.max(local, remote);
     const b = typeof base === 'number' ? base : 0;
     return remote + (local - b);
   }
