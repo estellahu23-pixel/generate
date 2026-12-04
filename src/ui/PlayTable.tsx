@@ -17,6 +17,17 @@ export const LINEUPS: Record<string, { label: string; styles: BotStyle[] }> = {
   tough: { label: '硬桌（常规玩家）', styles: ['tag', 'lag', 'tag', 'lag', 'tag'] },
 };
 
+const TABLE_KEY = 'poker.table.v1';
+interface SavedTable { stacks: number[]; button: number; handNo: number; game: GameState | null; session: { hands: number; net: number } }
+function loadTable(): SavedTable | null {
+  try {
+    const t = JSON.parse(localStorage.getItem(TABLE_KEY) || 'null');
+    return t && Array.isArray(t.stacks) && t.stacks.length === 6 ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 const SETTINGS_KEY = 'poker.settings.v1';
 interface Settings { lineup: string; hints: boolean; autoNext: boolean; fast: boolean }
 const loadSettings = (): Settings => ({
@@ -33,12 +44,29 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
   };
   const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...LINEUPS[settings.lineup].styles], [settings.lineup]);
 
-  const [stacks, setStacks] = useState<number[]>(() => Array(6).fill(START));
-  const [button, setButton] = useState(() => Math.floor(Math.random() * 6));
-  const [handNo, setHandNo] = useState(0);
-  const [game, setGame] = useState<GameState | null>(null);
-  const [session, setSession] = useState({ hands: 0, net: 0 });
-  const savedHand = useRef(-1);
+  // Table state survives page refreshes (stacks, button, the hand in progress, session totals).
+  const [saved] = useState(loadTable);
+  const [stacks, setStacks] = useState<number[]>(saved?.stacks ?? Array(6).fill(START));
+  const [button, setButton] = useState(saved?.button ?? Math.floor(Math.random() * 6));
+  const [handNo, setHandNo] = useState(saved?.handNo ?? 0);
+  const [game, setGame] = useState<GameState | null>(saved?.game ?? null);
+  const [session, setSession] = useState(saved?.session ?? { hands: 0, net: 0 });
+  // A finished hand restored from storage was already saved to the history.
+  const savedHand = useRef(saved?.game?.result ? saved.game.handNo : -1);
+
+  useEffect(() => {
+    const t: SavedTable = { stacks, button, handNo, game, session };
+    localStorage.setItem(TABLE_KEY, JSON.stringify(t));
+  }, [stacks, button, handNo, game, session]);
+
+  const resetTable = () => {
+    if (game && !game.result && !confirm('这手牌还没打完，确定要重新开局吗？（已保存的手牌记录不受影响）')) return;
+    setStacks(Array(6).fill(START));
+    setGame(null);
+    setHandNo(0);
+    setSession({ hands: 0, net: 0 });
+    savedHand.current = -1;
+  };
   const heroBroke = stacks[0] < BB;
 
   const deal = () => {
@@ -148,6 +176,7 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
           {betweenHands && stacks[0] < START && stacks[0] >= BB && (
             <button onClick={rebuy}>补码到 100BB</button>
           )}
+          {betweenHands && session.hands > 0 && <button onClick={resetTable}>重新开局</button>}
           <span className="session">本次：{session.hands} 手，<b className={session.net >= 0 ? 'pos' : 'neg'}>{fmtSigned(session.net, BB)}</b></span>
         </div>
 
