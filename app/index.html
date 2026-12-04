@@ -74,6 +74,24 @@ input[type=checkbox]{accent-color:var(--vi);width:18px;height:18px}
 .cd.rev>*{transform:rotate(180deg)}
 .cd.rev::after{bottom:auto;top:-1px}
 .cd .pc{position:absolute;top:9px;right:10px;font-size:13px;font-weight:700}
+.cd .k{font-size:12px;color:#8d6a12}
+.lgrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,124px));justify-content:center;gap:clamp(8px,2vw,20px)}
+.lgrid .slot{width:auto;container-type:inline-size}
+.lgrid .cd .nm{font-size:clamp(12px,17cqi,20px)}
+.lgrid .slot.on .cd{box-shadow:var(--shadow),0 0 0 2px var(--foil)}
+.lgrid.gt{grid-template-columns:repeat(8,minmax(54px,1fr));gap:8px 6px;min-width:500px}
+.cd.sm{padding:5px 3px;border-radius:8px}
+.cd.sm::before{inset:3px;border-radius:6px}
+.cd.sm .n{font-size:11px}
+.cd.sm .nm{font-size:clamp(11px,19cqi,16px)!important}
+.cd.sm{justify-content:flex-start}
+.cd.sm .nm{margin:auto 0}
+.cd.sm .pc,.cd.sm .k{display:none}
+.lgrid.gt .lab{font-size:12px}
+@container (max-width:80px){.cd .k{display:none}.cd .pc{top:6px;right:6px;font-size:11px}}
+.lmeta{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.tag.g{background:color-mix(in srgb,var(--foil) 22%,transparent);color:var(--gold)}
+select[hidden]{display:none}
 .red{color:#c0283c}
 @keyframes deal{from{opacity:0;transform:translateY(-12px)}}
 .deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin-top:20px}
@@ -226,10 +244,13 @@ footer.wrap{color:var(--mute);font-size:13px;padding-top:22px;padding-bottom:40p
   </section>
 
   <section class="view" id="v-lenormand">
-    <p class="lead">雷诺曼读得具体，两张一组看，句子由左往右连起来读。</p>
+    <p class="lead" id="lHow"></p>
     <div class="controls">
-      <input type="text" id="lq" placeholder="想问的问题（可不填）">
-      <select id="lsp"></select>
+      <input type="text" id="lq" placeholder="想问的问题，越具体越好">
+      <select id="lsp" aria-label="牌阵"></select>
+      <select id="lsys" aria-label="体系"><option value="40">法系 40 张</option><option value="36">德系 36 张</option></select>
+      <select id="lmode" aria-label="抽牌方式"><option value="pick">凭直觉点选</option><option value="deal">对洗直发</option><option value="ind">指示牌定向</option></select>
+      <select id="lind" aria-label="指示牌" hidden></select>
       <button class="pri" id="lgo">洗牌</button>
     </div>
     <div class="table" id="lTable"></div>
@@ -305,9 +326,6 @@ const TAROT=[...MAJ.map((c,i)=>({nm:c[0],up:c[1],rv:c[2],n:ROMAN[i],ic:STAR,tag:
  ...SUITS.flatMap(s=>s.m.map((m,r)=>({nm:s.k+RANKS[r],up:m[0],rv:m[1],n:s.k,ic:s.ic,tag:s.k+' · '+s.el})))];
 const TSP=[{nm:'单张 · 今日指引',p:['指引']},{nm:'三张 · 过去 / 现在 / 未来',p:['过去','现在','未来']},{nm:'三张 · 现状 / 阻碍 / 建议',p:['现状','阻碍','建议']},{nm:'二选一 · 五张',p:['选择 A 的发展','选择 A 的结果','现状','选择 B 的发展','选择 B 的结果']},{nm:'凯尔特十字 · 十张',p:['现状','阻碍','目标','根源','过去','近未来','自我','环境','希望与恐惧','结果']}];
 
-/* ---------- lenormand data ---------- */
-const LEN=[['骑士','♥9','消息、来访、速度'],['幸运草','♦6','小幸运、机会、短暂'],['船','♠10','旅行、远方、贸易'],['房子','♥K','家庭、安全、稳定'],['树','♥7','健康、成长、根基'],['云','♣K','困惑、不确定'],['蛇','♣Q','复杂、诱惑、绕路'],['棺材','♦9','结束、低潮、转变'],['花束','♠Q','礼物、赞美、喜悦'],['镰刀','♦J','突然、切断、决断'],['鞭子','♣J','争执、重复、运动'],['鸟','♦7','交谈、紧张、两人'],['孩子','♠J','新开始、小、天真'],['狐狸','♣9','精明、工作、自保'],['熊','♣10','力量、权威、财力'],['星星','♥6','希望、指引、愿望'],['鹳','♥Q','改变、迁移、进步'],['狗','♥10','朋友、忠诚'],['塔','♠6','机构、孤立、权威'],['花园','♠8','公众、社交、聚会'],['山','♣8','阻碍、延迟'],['路','♦Q','选择、岔路'],['老鼠','♣7','损耗、焦虑、失窃'],['心','♥J','爱、感情'],['戒指','♣A','承诺、契约、循环'],['书','♦10','秘密、知识、学习'],['信','♠7','文件、信息'],['男人','♥A','问卜者（男）或男性'],['女人','♠A','问卜者（女）或女性'],['百合','♠K','成熟、平和、欲望'],['太阳','♦A','成功、能量、幸运'],['月亮','♥8','名声、情绪、认可'],['钥匙','♦8','答案、解决、确定'],['鱼','♦K','金钱、生意、丰盛'],['锚','♠9','稳定、长久、坚持'],['十字架','♣6','负担、命运、信仰']];
-const LSP=[{nm:'单张',p:['答案']},{nm:'三张线',p:['起因','核心','走向']},{nm:'五张线',p:['过去','近因','核心','近果','未来']},{nm:'九宫格',p:['','','','','核心','','','',''],g:1}];
 
 /* ---------- liuyao data ---------- */
 const GAN='甲乙丙丁戊己庚辛壬癸',ZHI='子丑寅卯辰巳午未申酉戌亥',ELN='木火土金水';
@@ -369,7 +387,6 @@ function panHTML(P,q){
 
 /* ---------- card rendering ---------- */
 const tCard=(c,rev)=>`<div class="cd${rev?' rev':''}"><span class="n">${c.n}</span>${`<svg viewBox="0 0 40 40">${c.ic}</svg>`}<span class="nm">${c.nm}</span></div>`;
-const lCard=(i)=>{const c=LEN[i];return`<div class="cd"><span class="n">${i+1}</span><span class="pc ${/[♥♦]/.test(c[1])?'red':''}">${c[1]}</span><span class="nm" style="font-size:clamp(18px,3vw,24px)">${c[0]}</span><span class="n" style="font-weight:400;font-size:12px">${c[2].split('、')[0]}</span></div>`};
 const slotsHTML=(pos,picked,render,grid)=>`<div class="${grid?'grid9':''}"><div class="slots">${pos.map((p,i)=>`<div class="slot${picked[i]==null?' empty':''}">${picked[i]!=null?render(picked[i]):'<div class="cd"></div>'}${p?`<span class="lab">${p}</span>`:''}</div>`).join('')}</div></div>`;
 
 /* ---------- generic pick-a-card session ---------- */
@@ -391,14 +408,155 @@ function deckSession(o){
   draw();
 }
 const tReading=(S,picked,q)=>`${q?`<p class="q">「${esc(q)}」</p>`:''}`+picked.map((p,i)=>{const c=TAROT[p.id];return`<div class="item"><div class="pos">${S.p[i]}</div><div><b>${c.nm}</b><span class="tag${p.rev?' r':''}">${p.rev?'逆位':'正位'}</span><span class="tag">${c.tag}</span><p class="kw">${p.rev?c.rv:c.up}</p></div></div>`}).join('');
-const lReading=(S,picked,q)=>{
-  const items=picked.map((id,i)=>`<div class="item"><div class="pos">${S.p[i]||'第 '+(i+1)+' 张'}</div><div><b>${LEN[id][0]}</b><span class="tag">${LEN[id][1]}</span><p class="kw">${LEN[id][2]}</p></div></div>`).join('');
-  const pairs=picked.length>1&&!S.g?`<div class="item"><div class="pos">连读</div><div class="pairs">${picked.slice(1).map((id,i)=>`${LEN[picked[i]][0]} + ${LEN[id][0]}：${LEN[picked[i]][2].split('、')[0]} × ${LEN[id][2].split('、')[0]}`).join('<br>')}</div></div>`:'';
-  const grid=S.g?`<div class="item"><div class="pos">九宫读法</div><div class="pairs">核心：${LEN[picked[4]][0]}<br>横行（过去→未来）：${[3,4,5].map(i=>LEN[picked[i]][0]).join(' → ')}<br>纵列（意识→潜意识）：${[1,4,7].map(i=>LEN[picked[i]][0]).join(' → ')}<br>对角：${[0,4,8].map(i=>LEN[picked[i]][0]).join(' → ')}，${[2,4,6].map(i=>LEN[picked[i]][0]).join(' → ')}</div></div>`:'';
-  return(q?`<p class="q">「${esc(q)}」</p>`:'')+items+pairs+grid;
+/* ---------- lenormand data (法系 Rana 40 张，依据你的雷诺曼资料) ---------- */
+const LEN=[
+['骑手','♥9',0,'中性','信息传递、新开始、短途行动、新男性桃花、快速到来','男性桃花','1 天 / 1 周 / 1 个月'],
+['四叶草','♦6',1,'积极','小幸运、意外惊喜、短暂邂逅、投机心理、快速发生','短暂邂逅','2 天 / 2 周 / 2 个月'],
+['船','♠10',0,'中性','长途移动、异地恋、外贸舶来、物理距离、分手信号','异地恋','3 天 / 3 周 / 3 个月'],
+['房子','♥K',0,'中性','家庭、居住环境、归属感、房产、低风险','家庭生活','4 天 / 4 周 / 4 个月'],
+['树','♥7',0,'中性偏消极','家族脉络、健康、长期扎根、缓慢积累、人脉架构','家族亲属','5 天 / 5 周 / 5 个月，或数年'],
+['云','♣K',-1,'消极','混乱模糊、看不清方向、情绪压抑、未知风险、暧昧不清','疑惑郁闷','6 天 / 6 周 / 6 个月'],
+['蛇','♣Q',-1,'消极','低级欺骗、过程曲折、女性第三者、可移除的阻碍、小损失','女性第三者','7 天 / 7 周 / 7 个月'],
+['棺材','♦9',-1,'消极','彻底结束、封闭束缚、重大损失、彻底分手','彻底分手','8 天 / 8 周 / 8 个月，阶段终点'],
+['花束','♠Q',1,'积极','礼物馈赠、愉悦幸福、外在美化、浪漫约会、虚荣粉饰','约会·礼物','9 天内，或即时'],
+['镰刀','♦J',-1,'消极偏中性','快速切割、断崖式分手、锋利决断、即时行动、手术创伤','快速终结','10 天 / 10 周，偏短期、突然'],
+['鞭子','♣J',-0.5,'消极偏中性','反复循环、激烈争吵、语言暴力、重复劳动、旧病复发','反复冲突','11 天 / 11 周，或无休止循环'],
+['鸟','♦7',0,'中性','双向言语沟通、成对关联、即时信息、轻度压力','沟通·联系','即时，1 天内'],
+['小孩','♠J',0,'中性','启蒙新始、幼稚无责、结果缩减、小额投资、备孕','备孕·新启蒙','13 天 / 13 周，启蒙期'],
+['狐狸','♣9',-0.5,'消极偏中性','高级欺骗、灵活智慧、表象迷惑、策略操作、副业','谎言·计谋','14 天 / 14 周'],
+['熊','♣10',0.5,'中性偏积极','可变现实力、直接保护、强势女性、权力压制、稳定财运','财产·强势女性','15 天 / 15 周，长期 6–8 个月'],
+['星星','♥6',1,'积极','多维网络、未来希望、灵感迸发、网恋线上、神秘学','网络·希望·网恋','16 天 / 两周，长期数周至数月'],
+['鹳','♥10',1,'积极','怀孕生子、阶段性升级、生活迁移、备胎（负面）','怀孕·升级','17 天 / 17 周，长期春季'],
+['狗','♦2',1,'积极','主动帮助、朋友贵人、情感忠诚、男性第三者（女性视角）、宠物','朋友·忠诚','18 天 / 18 周'],
+['塔','♠K',0,'中性偏消极','官方权威、独立孤立、边界约束、冷战、证件身份','权威·官方机构','19 天 / 19 周，官方流程周期'],
+['花园','♦7',0.5,'中性偏积极','公共场合、四人以上聚会、开放包容、情感海王、社交收入','社交·公共聚会','20 天，或下午'],
+['山','♠9',-0.5,'消极','重大挑战、停滞障碍、耗时延迟、淤堵','阻碍·挑战','21 天 / 三周，或漫长'],
+['十字路口','♣8',0,'中性','两个以上选择、选择困难、路径分化、中间人、额外收入','选择·决策','22 天 / 2 周 / 2 个月'],
+['老鼠','♦3',-1,'消极','慢性消耗、隐性压力、阴暗破坏、小偷漏洞、免疫力弱','消耗·破坏','几小时 / 几天，或慢性'],
+['爱心','♥Q',1,'积极','真爱、内心触动、真诚付出、幸福和谐、浪漫热忱','爱情·真心','24 号 / 几天内，长期春夏'],
+['戒指','♦5',0,'中性偏积极','契约承诺、闭环圆满、阶段循环、长期稳定','婚姻·合约','25 号 / 几天内，循环阶段'],
+['书','♦10',0,'中性','秘密隐藏、自学探索、未知信息、隐性疾病','隐藏真相·自学','26 号 / 几天内，或缓慢'],
+['信','♠7',0,'中性','书面信息、正式凭证、合同账单、电子消息（星星＋信）','书面沟通·凭证','27 号 / 几天内，即时'],
+['男人','♥J',0,'中性','男性、阳性主动、主导决策、占有欲、案主本人（男）','男性','无固定时效'],
+['女人','♣K',0,'中性','女性、阴性包容、内敛沉淀、职场策略、案主本人（女）','女性','无固定时效'],
+['百合','♣K',1,'积极偏中性','长者、智慧、长期沉淀、平静、退休养老、长期投资','长者·长期项目','30 号 / 几周，长期冬天'],
+['太阳','♥8',1,'积极','成功显化、发光发热、能量、荣耀嘉奖、大额财运','成功·能量','31 号 / 几天内，长期夏天早晨'],
+['月亮','♠6',1,'积极','名声口碑、情绪流动、灵性发展、自由职业、浪漫共鸣','名声·情绪·灵性','夜晚 / 几天内，一个月（28 天）'],
+['钥匙','♥5',1,'积极','问题解决、关键突破、自主选择权、人生里程碑、逢凶化吉','破局·关键','当下，或 33 天内'],
+['鱼','♠4',1,'中性偏积极','大量丰盛、自由无拘、现金流、流动资源、与水相关','现金流·自由','日出日落、满月前后'],
+['锚','♣A',0,'中性','稳定停靠、目标上岸、中长期坚守、体制内工作','确定目标·稳定','目标达成节点，至少一年'],
+['十字架','♣7',-1,'消极','长期痛苦、身心折磨、业力试炼、沉重负担、宗教信仰','精神压力·业力','即时发生，承受很久'],
+['灵体','',0,'中性','无形能量、业力模式、注定发生、灵魂伴侣、直觉、潜意识','潜意识·业力课题','无固定时效，触发即显现'],
+['香炉','',0,'中性','净化替换、清理删除、沉浸式氛围、灵性仪式、能量转换','能量净化·仪式','渐进式，常需数周'],
+['床','',0,'中性','舒适休憩、私密空间、亲密联结、躺平躺赚、居家办公','休憩·亲密·隐私','1–2 周的休整期'],
+['市场','',0,'中性','全场景工作、等价交换、多元选择、相亲脱单、二手交易','工作·交易','当下成交，或 1–2 周']
+].map((c,i)=>({i,nm:c[0],pc:c[1],v:c[2],nat:c[3],kw:c[4],ind:c[5],tm:c[6]}));
+const DE={1:['仅小好运；与云相连转为消极；离指示牌近，不开心的事消失'],2:['带商业属性，与鱼、熊相连主巨额财富'],3:['德系视为积极牌，事业上主成功与财富',1],4:['中性偏消极，离指示牌越近健康越差',-0.5],6:['背叛重于欺骗，感情中指向出轨；与百合相连主离婚'],10:['动荡重于争吵，含性生活之意，或旧病复发'],11:['德系视为消极牌（压力、焦虑），也是移动牌；离指示牌近为压力，远为愉快旅途',-0.5],14:['含嫉妒之意，也可代表有权力的男性；主金钱的使用方式'],18:['主非常长的时间、长寿，或男性长辈；夹在两人之间主分居'],20:['敌人牌：第三方、强劲对手'],22:['长期焦虑；左边的牌被损坏，右边的牌丢失；离指示牌近可找回'],29:['含温和的夫妻生活之意；与蛇相连主离婚']};
+const lc=(i,sys)=>{const c=LEN[i],d=sys==36&&DE[i];return d?{...c,de:d[0],v:d[1]??c.v}:c};
+const natTag=v=>v>0?'<span class="tag g">积极</span>':v<0?'<span class="tag r">消极</span>':'<span class="tag">中性</span>';
+const k1=c=>c.kw.split('、')[0], k2=c=>c.kw.split('、').slice(0,2).join('、');
+const IND=[[28,'女人 · 案主本人（女）'],[27,'男人 · 案主本人（男）'],[14,'熊 · 财富'],[33,'鱼 · 财富'],[13,'狐狸 · 工作'],[39,'市场 · 工作'],[25,'书 · 学业'],[16,'鹳 · 学业'],[24,'戒指 · 感情'],[23,'爱心 · 感情'],[7,'棺材 · 健康'],[35,'十字架 · 健康'],[32,'钥匙 · 寻物'],[3,'房子 · 寻物']];
+const L1=n=>[...Array(n)].map((_,i)=>[1,i+1]);
+const LSP=[
+ {id:'one',nm:'单张 · 日运',pos:['今日'],how:'一张牌看今天的主题。'},
+ {id:'pair',nm:'双卡组合',pos:['第一张','第二张'],how:'描述法：第一张是主旨（名词），第二张修饰它（形容词或动词），读作「什么样的什么」。叙事法：先发生第一张，再发展到第二张。抽牌前先选定一种。'},
+ {id:'free3',nm:'无牌阵 · 三张',pos:['第一张','第二张','第三张'],how:'顺序法：按牌序从左到右逐张读，再连成一句话，牌序不可调换。适合每天早上的日运练习。'},
+ {id:'line5',nm:'线性 · 五张',pos:['过去状况','过去状况','核心牌','未来发展','结果牌'],c:2,ind:1,how:'中间的核心牌定整体基调；左边两张是过去与原因，右边是未来发展，最后一张是结果。'},
+ {id:'line7',nm:'线性 · 七张',pos:['过去状况','过去状况','过去状况','核心牌','未来发展','未来发展','结果牌'],c:3,ind:1,how:'第 4 张核心牌定基调；左三张为过去与原因，右边为未来发展，最后一张是结果。'},
+ {id:'t4',nm:'趋势 · 四张',pos:['当前状态','中间阻碍','关键转折','最终结果'],how:'无中心牌，只看发展节点，不定吉凶。叙事法：当前状态、中间阻碍、关键转折、最终结果；描述法：1+2 为前期情况，3+4 为后期趋势。'},
+ {id:'t5',nm:'趋势 · 五张',pos:['过去背景','当前背景','中心牌','未来发展','结果'],c:2,how:'第 3 张为中心牌定基调。1+2 看过去与当前背景，4+5 看未来与结果，2+4 看核心性质与细节，1+5 是整体概括。'},
+ {id:'t6',nm:'趋势 · 六张',pos:['当前矛盾','当前矛盾','双中心','双中心','最终结果','最终结果'],how:'第 3、4 张为双中心牌，共同判断吉凶；1+2 是当前矛盾，5+6 是最终结果。'},
+ {id:'ab',nm:'对比 · A / B 选择',pos:['A 选项','A 选项','A 选项','B 选项','B 选项','B 选项'],at:[[1,1],[1,2],[1,3],[2,1],[2,2],[2,3]],cols:3,how:'一次洗牌，先抽 A 再抽 B。上挂优先：哪组里出现与问题核心直接对应的牌（问健康见树、问财富见熊），且周围没有负面牌，哪组更优。'},
+ {id:'h',nm:'H 关系牌阵',pos:['A 表层状态','A 核心特质','A 行为模式','B 表层状态','B 核心特质','B 行为模式','核心纽带'],at:[[1,1],[2,1],[3,1],[1,3],[2,3],[3,3],[2,2]],cols:3,how:'左列是 A（提问方），右列是 B（关系另一方），中间一张是维护关系的纽带。先看双方状态是否匹配，再看纽带牌给出的具体做法。'},
+ {id:'c5',nm:'小十字',pos:['中心','过去','未来','期待 · 浮出水面','潜在因素'],at:[[2,2],[2,1],[2,3],[1,2],[3,2]],cols:3,c:0,how:'中心牌定当下基调；左为过去，右为未来；上方是期待与公开的信息，下方是潜在因素。上方牌管控下方牌。'},
+ {id:'c7',nm:'大十字',pos:['中心','过去','过去','未来','未来','不可控因素','潜在根源'],at:[[2,3],[2,1],[2,2],[2,4],[2,5],[1,3],[3,3]],cols:5,c:0,how:'中心牌是解读锚点；左两张是过去埋下的隐患，右两张是未来会暴露的问题；上方是不可控因素，它决定下方潜在根源的显现方式。'},
+ {id:'g9',nm:'九宫格',pos:['过去 · 客观','现在 · 客观','未来 · 客观','过去 · 过渡','中心','未来 · 过渡','过去 · 主观','现在 · 主观','结果 · 主观'],at:[[1,1],[1,2],[1,3],[2,1],[2,2],[2,3],[3,1],[3,2],[3,3]],cols:3,c:4,ind:1,how:'5 号中心牌定基调，9 号是最终结果。列看时间（左过去、中现在、右未来），行看可控性（上排不可控、下排可控）。横十字 1-5-9 看整体走向，竖十字 3-5-7 看核心矛盾。'},
+ {id:'gt',nm:'大桌 · 大蓝图',gt:1,how:'全副牌摆成 8 列。每个位置是一个宫位（第 n 格是第 n 号牌的宫），宫大于牌。先看指示牌的位置定区域，再看它落在哪个宫（叠宫），然后顺着「牌→宫→该宫号的牌」一路串下去（穿宫）。'}
+];
+const lsp=id=>LSP.find(s=>s.id===id)||LSP[0];
+const OLDSP=['one','free3','line5','g9'];
+const gtPos=(i,sys)=>sys==36&&i>=32?[5,i-32+3]:[Math.floor(i/8)+1,i%8+1];
+const lCard=(i,sys,sm)=>{const c=lc(i,sys||40);return`<div class="cd${sm?' sm':''}"><span class="n">${i+1}</span>${c.pc?`<span class="pc ${/[♥♦]/.test(c.pc)?'red':''}">${c.pc}</span>`:''}<span class="nm">${c.nm}</span><span class="k">${k1(c)}</span></div>`};
+function lLayout(rec){
+  const S=lsp(rec.sp),sys=rec.sys||40;
+  if(S.gt){const n=sys;return`<div class="scroll"><div class="lgrid gt">${[...Array(n)].map((_,i)=>{const [r,c]=gtPos(i,sys),id=rec.c[i];return`<div class="slot${id==null?' empty':''}${id===rec.ind?' on':''}" style="grid-area:${r}/${c}">${id!=null?lCard(id,sys,1):'<div class="cd sm"></div>'}<span class="lab">${i+1} ${LEN[i].nm}宫</span></div>`}).join('')}</div></div>`}
+  const at=S.at||L1(S.pos.length),cols=S.cols||S.pos.length;
+  return`<div class="lgrid" style="--cols:${cols}">${S.pos.map((p,i)=>{const id=rec.c[i];return`<div class="slot${id==null?' empty':''}${rec.mode==='ind'&&i===S.c?' on':''}" style="grid-area:${at[i][0]}/${at[i][1]}">${id!=null?lCard(id,sys):'<div class="cd"></div>'}<span class="lab">${p}</span></div>`}).join('')}</div>`;
+}
+function lReading(rec){
+  const S=lsp(rec.sp),sys=rec.sys||40,C=rec.c.map(i=>lc(i,sys)),q=rec.q;
+  const nm=c=>`<b class="serif">${c.nm}</b>`, seq=a=>a.map(c=>`${nm(c)}（${k1(c)}）`).join(' + ');
+  const order=(a,b)=>sys==36&&a.v<0&&b.v>0?'消极在前、积极在后：先坏后好，阴霾消散。':sys==36&&a.v>0&&b.v<0?'积极在前、消极在后：好运被遮盖。':'';
+  const sum=C.reduce((a,c)=>a+c.v,0),np=C.filter(c=>c.v>0).length,nn=C.filter(c=>c.v<0).length;
+  const flow=`牌流 ${np} 张积极、${nn} 张消极，整体${sum>0.5?'偏积极':sum<-0.5?'偏消极':'中性'}。排性只是辅助，不能单凭好牌多少下结论。`;
+  const row=(lab,txt)=>`<div class="item"><div class="pos">${lab}</div><div class="pairs">${txt}</div></div>`;
+  const items=(S.gt?[]:C).map((c,i)=>`<div class="item"><div class="pos">${S.pos[i]}</div><div>${nm(c)} <span class="dim">${c.i+1}</span>${natTag(c.v)}${c.pc?`<span class="tag">${c.pc}</span>`:''}<p class="kw">${c.kw}</p><p class="lmeta">指示：${c.ind}　时间：${c.tm}</p>${c.de?`<p class="lmeta">德系：${c.de}</p>`:''}</div></div>`).join('');
+  let g=[];const s=a=>a.map(i=>C[i]);
+  switch(S.id){
+    case'pair':g.push(row('描述法',`${nm(C[0])}（主旨：${k2(C[0])}）被 ${nm(C[1])}（修饰：${k2(C[1])}）修饰。`),row('叙事法',`先 ${k1(C[0])}，后 ${k1(C[1])}。${order(C[0],C[1])}`));break;
+    case'free3':g.push(row('顺序法',seq(C)));break;
+    case'line5':case'line7':{const c=S.c;g.push(row('基调',`核心牌 ${nm(C[c])}${natTag(C[c].v)}定整体基调。即使后面出现好牌，也改变不了基调。`),row('过去与原因',seq(C.slice(0,c))+'，可先用它们与实际情况核对，确认牌阵准确。'),row('未来与结果',seq(C.slice(c+1))+`，结果落在 ${nm(C[C.length-1])}。`));break}
+    case't4':g.push(row('叙事法',seq(C)),row('描述法',`前期：${nm(C[0])} + ${nm(C[1])}　后期：${nm(C[2])} + ${nm(C[3])}`));break;
+    case't5':g.push(row('中心定调',`${nm(C[2])}${natTag(C[2].v)}`),row('双卡组合',`1+2 背景：${seq(s([0,1]))}<br>4+5 结果：${seq(s([3,4]))}<br>2+4 核心细节：${seq(s([1,3]))}<br>1+5 整体概括：${seq(s([0,4]))}`));break;
+    case't6':{const v=C[2].v+C[3].v;g.push(row('双中心判吉凶',`${seq(s([2,3]))}，合计${v>0?'偏吉':v<0?'偏凶':'中性'}。`),row('当前矛盾',seq(s([0,1]))),row('最终结果',seq(s([4,5]))));break}
+    case'ab':{const a=C.slice(0,3),b=C.slice(3),va=a.reduce((x,c)=>x+c.v,0),vb=b.reduce((x,c)=>x+c.v,0);g.push(row('A 选项',`${seq(a)}，排性 ${va>0?'+':''}${va}`),row('B 选项',`${seq(b)}，排性 ${vb>0?'+':''}${vb}`),row('比较',`先找「上挂」：哪组出现了与你问题直接对应的牌且没有负面牌相邻，哪组更合适。排性上${va===vb?'两组相当':(va>vb?'A':'B')+' 组更顺'}，只作参考。`));break}
+    case'h':g.push(row('A 的状态',seq(C.slice(0,3))),row('B 的状态',seq(C.slice(3,6))),row('核心纽带',`${nm(C[6])}：${C[6].kw}。维护方式没有绝对好坏，适合这段关系就是合理的。`));break;
+    case'c5':g.push(row('读法',`中心 ${nm(C[0])} 定基调；${nm(C[1])} → ${nm(C[2])} 是从过去到未来的走向；上方 ${nm(C[3])} 管控下方 ${nm(C[4])}。`));break;
+    case'c7':g.push(row('读法',`中心 ${nm(C[0])} 是锚点。过去：${seq(s([1,2]))}。未来：${seq(s([3,4]))}。不可控的 ${nm(C[5])} 决定了潜在根源 ${nm(C[6])} 如何显现，那里是破局的突破口。`));break;
+    case'g9':g.push(row('中心与结果',`中心 ${nm(C[4])}${natTag(C[4].v)}定基调，最终结果是 ${nm(C[8])}${natTag(C[8].v)}。`),row('时间流',`过去：${seq(s([0,3,6]))}<br>现在：${seq(s([1,4,7]))}<br>未来：${seq(s([2,5,8]))}`),row('可控性',`不可控（上排）：${seq(s([0,1,2]))}<br>可控（下排）：${seq(s([6,7,8]))}。建议只建立在可控因素上。`),row('十字法',`横十字 1-5-9：${seq(s([0,4,8]))}<br>竖十字 3-5-7：${seq(s([2,4,6]))}`),row('钻石法',`2-4-6-8：${seq(s([1,3,5,7]))}，补充隐藏细节，不改变主结论。`));break;
+    case'gt':{const where=[];rec.c.forEach((id,p)=>where[id]=p);const x=rec.ind,p=where[x],[r,cc]=gtPos(p,sys),rows=sys==36?5:5;
+      const vert=r<=3?'在上三行：不可控因素多，受他人和环境影响':'在下两行：可控因素多，自己能掌控局面';
+      const hor=cc<=3?'在左三列：过去事件多，受过往影响深':cc<=5?'在中两列：重点在当下的核心矛盾':'在右三列：未来事件多，即将开启新阶段';
+      const edge=cc===1?'。在最左列，看不到过去，是新的开始':cc===8?'。在最右列，看不到未来，可以重新洗牌一次；再出现在这里，说明要关注过去':'';
+      const chain=[];let y=x;const seen=new Set();while(!seen.has(y)&&chain.length<9){seen.add(y);const h=where[y];chain.push(`${nm(lc(y,sys))} 落在 ${LEN[h].nm}宫`);if(h===y){chain.push('回到本宫');break}y=h}
+      const nb=rec.c.map((id,q2)=>[id,gtPos(q2,sys)]).filter(([id,[r2,c2]])=>id!==x&&Math.abs(r2-r)<=1&&Math.abs(c2-cc)<=1).map(([id])=>nm(lc(id,sys))).join('、');
+      const corners=(sys==36?[0,7,24,31]:[0,7,32,39]).map(q2=>nm(lc(rec.c[q2],sys))).join(' → ');
+      const mi=rec.c.findIndex((id,q2)=>{const [r2,c2]=gtPos(q2,sys);return r2===r&&c2===9-cc});
+      const right=rec.c.map((id,q2)=>[id,gtPos(q2,sys)]).filter(([id,[r2,c2]])=>r2===r&&c2>cc).sort((a,b)=>a[1][1]-b[1][1]).map(([id,[,c2]])=>`${c2-cc}：${nm(lc(id,sys))}`).join('　');
+      const h0=LEN[p];
+      g.push(row('指示牌',`${nm(lc(x,sys))} 在第 ${r} 行第 ${cc} 列，${vert}；${hor}${edge}。`),
+        row('叠宫',`${nm(lc(x,sys))} 落在 ${nm(h0)}宫：${k2(lc(x,sys))} × ${k2(h0)}。宫大于牌，先以宫位属性定基调。`),
+        row('穿宫',chain.join(' → ')+'。重点看链上出现的钥匙、太阳、四叶草或云、棺材、老鼠，它们是转折点。'),
+        row('九宫格法',`指示牌周围：${nb}`),row('四角牌',`${corners}，是整个牌阵的缩略主题。`),
+        row('镜像法',mi>=0?`对称位置是 ${nm(lc(rec.c[mi],sys))}，看是否有隐藏关联。`:'对称位置没有牌。'),
+        row('平推法',right?`向右每一格是一个时间单位（先约定是天、周或月）。${right}`:'指示牌右边没有牌，看不到未来。'));
+      if(sys==36){const key=[5,7,20,6,14,18].map(id=>{const [r2,c2]=gtPos(where[id],sys),d=Math.max(Math.abs(r2-r),Math.abs(c2-cc));return`${nm(lc(id,sys))} 距离 ${d}，${d<=2?'近，影响直接':'远，影响弱或延迟'}`});g.push(row('德系距离法',key.join('<br>')))}
+      g.push(`<details class="item" style="display:block"><summary class="pos" style="cursor:pointer">全部 ${sys} 张的叠宫</summary><div class="pairs" style="margin-top:8px">${rec.c.map((id,q2)=>`${q2+1} ${LEN[q2].nm}宫：${nm(lc(id,sys))}（${k1(lc(id,sys))}）`).join('<br>')}</div></details>`);break}
+  }
+  return(q?`<p class="q">「${esc(q)}」</p>`:'')+items+g.join('')+(S.gt?'':row('排性',flow));
+}
+/* session */
+const L={sp:'line5',sys:40,mode:'pick',ind:28,deck:null,c:[],done:false};
+const lsel=$('#lsp');lsel.innerHTML=LSP.map(s=>`<option value="${s.id}"${s.id===L.sp?' selected':''}>${s.nm}</option>`).join('');
+const lindOpts=()=>{$('#lind').innerHTML=IND.filter(([i])=>i<L.sys).map(([i,t])=>`<option value="${i}"${i===L.ind?' selected':''}>${t}</option>`).join('')};
+function lDraw(){
+  const S=lsp(L.sp),n=S.gt?L.sys:S.pos.length;
+  $('#lHow').textContent=S.how;
+  $('#lmode').querySelector('[value=ind]').disabled=!S.ind;if(!S.ind&&L.mode==='ind')L.mode='pick',$('#lmode').value='pick';
+  $('#lmode').hidden=!!S.gt;$('#lind').hidden=!(S.gt||L.mode==='ind');
+  const rec={sp:L.sp,sys:L.sys,c:L.c,ind:L.ind,mode:L.mode,q:$('#lq').value.trim()};
+  let h=lLayout(rec);
+  if(!L.deck)h+=`<p class="hint">${S.gt?'点「发牌」，整副牌会依次摆进宫位。':'选好牌阵和抽牌方式，点「洗牌」开始。'}</p>`;
+  else if(!L.done)h+=`<p class="hint">还需抽 ${n-L.c.filter(x=>x!=null).length} 张</p><div class="deck">${L.deck.map((c,i)=>`<button class="back${c.used?' gone':''}" data-i="${i}" aria-label="抽这张牌"></button>`).join('')}</div>`;
+  $('#lTable').innerHTML=h;
+  $('#lRead').innerHTML=L.done?lReading(rec):'';
+  $('#lgo').textContent=S.gt?(L.done?'重新发牌':'发牌'):(L.deck?'重新洗牌':'洗牌');
+}
+const lFinish=()=>{L.done=true;save({k:'lenormand',q:$('#lq').value.trim(),sp:L.sp,sys:L.sys,mode:L.mode,ind:L.ind,c:L.c.slice()})};
+$('#lgo').onclick=()=>{
+  const S=lsp(L.sp),n=S.gt?L.sys:S.pos.length,d=shuffle([...Array(L.sys).keys()]);
+  L.done=false;L.c=Array(n).fill(null);L.deck=d.map(id=>({id,used:false}));
+  if(S.gt||L.mode==='deal'){L.c=d.slice(0,n);lFinish()}
+  else if(L.mode==='ind'){const k=d.indexOf(L.ind),c=S.c,N=d.length;for(let i=0;i<n;i++)L.c[i]=d[((k+i-c)%N+N)%N];lFinish()}
+  lDraw();
 };
-deckSession({kind:'tarot',sel:'#tsp',go:'#tgo',q:'#tq',table:'#tTable',read:'#tRead',spreads:TSP,size:78,rev:()=>$('#trev').checked&&rnd(2)===1,pickVal:c=>({id:c.id,rev:c.rev}),render:p=>tCard(TAROT[p.id],p.rev),reading:tReading});
-deckSession({kind:'lenormand',sel:'#lsp',go:'#lgo',q:'#lq',table:'#lTable',read:'#lRead',spreads:LSP,size:36,rev:()=>false,pickVal:c=>c.id,render:lCard,reading:lReading});
+$('#lTable').onclick=e=>{const b=e.target.closest('.back');if(!b||!L.deck||L.done)return;const c=L.deck[+b.dataset.i];if(c.used)return;c.used=true;L.c[L.c.indexOf(null)]=c.id;if(!L.c.includes(null))lFinish();lDraw()};
+const lreset=()=>{L.deck=null;L.c=[];L.done=false;lDraw()};
+lsel.onchange=()=>{L.sp=lsel.value;lreset()};
+$('#lsys').onchange=e=>{L.sys=+e.target.value;if(L.ind>=L.sys)L.ind=28;lindOpts();lreset()};
+$('#lmode').onchange=e=>{L.mode=e.target.value;lreset()};
+$('#lind').onchange=e=>{L.ind=+e.target.value;lreset()};
+lindOpts();lDraw();
 
 /* ---------- liuyao session ---------- */
 let yv=[],ycoins=null;
@@ -526,13 +684,13 @@ function today(){
   const d=new Date(),g=ganzhi(d),seed=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
   $('#dateLine').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
   $('#pillars').innerHTML=[['年',g.y],['月',g.m],['日',g.d]].map(([k,p])=>`<div class="pillar"><small>${k}</small><b>${gzs(p)}</b><small>${ELN[[0,0,1,1,2,2,3,3,4,4][p[0]]]}${ELN[ZEL[p[1]]]}</small></div>`).join('');
-  const r=seeded(seed),t=r(78),tr=r(2)===1,l=r(36);
+  const r=seeded(seed),t=r(78),tr=r(2)===1,l=r(40);
   const vals=[...Array(6)].map(()=>[0,0,0].reduce(a=>a+(r(2)?3:2),0));
   const P=paipan(vals,d);
   const c=TAROT[t];
   $('#todayBox').innerHTML=`
   <div class="table tcard"><div class="slot">${tCard(c,tr)}</div><div><h3>今日塔罗</h3><p style="margin:4px 0"><b class="serif">${c.nm}</b><span class="tag${tr?' r':''}">${tr?'逆位':'正位'}</span></p><p class="kw">${tr?c.rv:c.up}</p></div></div>
-  <div class="table tcard"><div class="slot">${lCard(l)}</div><div><h3>今日雷诺曼</h3><p style="margin:4px 0"><b class="serif">${LEN[l][0]}</b><span class="tag">${LEN[l][1]}</span></p><p class="kw">${LEN[l][2]}</p></div></div>
+  <div class="table tcard"><div class="slot">${lCard(l)}</div><div><h3>今日雷诺曼</h3><p style="margin:4px 0"><b class="serif">${LEN[l].nm}</b>${natTag(LEN[l].v)}${LEN[l].pc?`<span class="tag">${LEN[l].pc}</span>`:''}</p><p class="kw">${LEN[l].kw}</p></div></div>
   <div class="table tcard"><div class="mini">${P.rows.map(x=>yaoHTML(x.b,x.mv)).join('')}</div><div><h3>今日一卦</h3><p style="margin:4px 0"><b class="serif">${P.ben.g[1]}</b>${P.bg?` <span class="dim">之</span> <b class="serif">${P.bg.g[1]}</b>`:''}</p><p class="kw">${P.ben.g[2]}</p><a href="#liuyao" style="font-size:15px">自己起一卦</a></div></div>`+baziToday(d);
 }
 
@@ -544,13 +702,13 @@ function hist(){
   $('#hist').innerHTML=h.map((x,i)=>{
     let s='';
     if(x.k==='tarot')s=x.c.map(p=>TAROT[p.id].nm+(p.rev?'(逆)':'')).join('、');
-    else if(x.k==='lenormand')s=x.c.map(id=>LEN[id][0]).join(' · ');
+    else if(x.k==='lenormand')s=lsp(typeof x.sp==='number'?OLDSP[x.sp]:x.sp).nm+'：'+x.c.map(id=>LEN[id].nm).join(' · ');
     else{const P=paipan(x.v,new Date(x.t));s=P.ben.g[1]+(P.bg?' 之 '+P.bg.g[1]:'')}
     const dt=new Date(x.t);
     return`<details class="hrow"><summary style="cursor:pointer;flex:1"><b>${KN[x.k]}</b> · ${esc(x.q||'未写问题')}<div class="meta">${dt.getMonth()+1}月${dt.getDate()}日 ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')} · ${s}</div></summary><div data-h="${i}" style="margin-top:12px"></div></details>`}).join('');
   document.querySelectorAll('#hist details').forEach(el=>el.addEventListener('toggle',()=>{const box=el.querySelector('[data-h]'),x=h[+box.dataset.h];if(!el.open||box.innerHTML)return;
     if(x.k==='tarot'){const S=TSP[x.sp];box.innerHTML=slotsHTML(S.p,x.c,p=>tCard(TAROT[p.id],p.rev))+tReading(S,x.c,'')}
-    else if(x.k==='lenormand'){const S=LSP[x.sp];box.innerHTML=slotsHTML(S.p,x.c,lCard,S.g)+lReading(S,x.c,'')}
+    else if(x.k==='lenormand'){const rec={...x,sp:typeof x.sp==='number'?OLDSP[x.sp]:x.sp,sys:x.sys||40,q:''};box.innerHTML=lLayout(rec)+lReading(rec)}
     else box.innerHTML=panHTML(paipan(x.v,new Date(x.t)),'')}));
 }
 $('#hclear').onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){store.set([]);hist();b.textContent='清空记录';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='再点一次确认清空'}};
