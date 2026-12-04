@@ -2,30 +2,32 @@ import { parseCards } from '../engine/cards';
 import { CardView } from './common';
 
 const RANKINGS: [string, string, string][] = [
-  ['皇家同花顺', 'As Ks Qs Js Ts', '同一花色的 A-K-Q-J-10，最大的牌型'],
-  ['同花顺', '9h 8h 7h 6h 5h', '同一花色的五张连续牌'],
-  ['四条', '7c 7d 7h 7s Kd', '四张相同点数'],
-  ['葫芦', 'Qc Qd Qh 4s 4d', '三条 + 一对'],
-  ['同花', 'Ad Jd 8d 6d 2d', '五张同一花色，不连续'],
-  ['顺子', '9c 8d 7s 6h 5c', '五张连续点数，花色不限（A-2-3-4-5 是最小的顺子）'],
-  ['三条', '8c 8d 8s Kh 3c', '三张相同点数'],
-  ['两对', 'Jc Jd 5s 5h Ac', '两个对子'],
-  ['一对', 'Tc Th Ks 7h 2c', '两张相同点数'],
-  ['高牌', 'Ac Qd 9s 6h 3c', '什么都没成，比最大的单张'],
+  ['皇家同花顺 Royal Flush', 'As Ks Qs Js Ts', '同一花色的 A-K-Q-J-10，最大的牌型'],
+  ['同花顺 Straight Flush', '9h 8h 7h 6h 5h', '同一花色的五张连续牌'],
+  ['四条 Four of a Kind', '7c 7d 7h 7s Kd', '四张相同点数'],
+  ['葫芦 Full House', 'Qc Qd Qh 4s 4d', 'Three of a Kind + One Pair'],
+  ['同花 Flush', 'Ad Jd 8d 6d 2d', '五张同一花色，不连续'],
+  ['顺子 Straight', '9c 8d 7s 6h 5c', '五张连续点数，花色不限（A-2-3-4-5 是最小的顺子）'],
+  ['三条 Three of a Kind', '8c 8d 8s Kh 3c', '三张相同点数'],
+  ['两对 Two Pair', 'Jc Jd 5s 5h Ac', '两个对子'],
+  ['一对 One Pair', 'Tc Th Ks 7h 2c', '两张相同点数'],
+  ['高牌 High Card', 'Ac Qd 9s 6h 3c', '什么都没成，比最大的单张'],
 ];
 
 const TERMS: [string, string][] = [
   ['BB / SB', '大盲 / 小盲。本程序 1BB = 100 筹码，每人起始 100BB。'],
-  ['位置', '6 人桌按行动顺序：UTG（枪口）→ HJ → CO（关煞）→ BTN（庄位）→ SB → BB。翻牌后越靠后行动越有利，BTN 最好。'],
-  ['开池 (Open)', '前面没人入池时第一个加注。'],
-  ['3Bet / 4Bet', '对一次加注再加注叫 3bet，再加叫 4bet。'],
-  ['平跟 (Limp)', '翻前只跟大盲不加注，通常不推荐。'],
-  ['C-bet', '翻前加注者在翻牌圈继续下注。'],
-  ['底池赔率', '跟注额 ÷（底池 + 跟注额）。你的胜率高于这个数，跟注长期就是赚钱的。'],
-  ['胜率 (Equity)', '如果现在所有牌发完摊牌，你能赢的比例。'],
-  ['VPIP / PFR', '主动入池率 / 翻前加注率，衡量一个人打得松还是紧、凶还是弱。'],
-  ['GTO', '博弈论最优策略：一种对手无法针对性剥削的打法。实战中通常先学 GTO 的翻前范围，再根据对手的漏洞调整。'],
-  ['全下 (All-in)', '把剩余筹码全部推入。筹码不够跟注的人全下后，多出来的部分形成边池，他只能赢主池。'],
+  ['位置', '6 人桌按行动顺序：UTG（枪口）→ HJ → CO（关煞）→ BTN（庄位）→ SB → BB。Flop 之后越靠后行动越有利，BTN 最好。'],
+  ['Open 开池', '前面没人入池时第一个 Raise。'],
+  ['3Bet / 4Bet', '对一次 Raise 再 Raise 叫 3Bet，再加叫 4Bet。'],
+  ['Limp', 'Preflop 只 Call 大盲不 Raise，通常不推荐。'],
+  ['C-bet', 'Preflop 的 Raise 者在 Flop 继续 Bet。'],
+  ['Pot Odds 底池赔率', 'Call 的金额 ÷（Pot + Call 的金额）。你的 Equity 高于这个数，Call 长期就是赚钱的。'],
+  ['Equity 胜率', '如果现在把牌发完直接 Showdown，你能赢的比例。'],
+  ['VPIP / PFR', '主动入池率 / Preflop Raise 率，衡量一个人打得松还是紧、凶还是弱。'],
+  ['GTO', '博弈论最优策略：一种对手无法针对性剥削的打法。实战中通常先学 GTO 的 Preflop 范围，再根据对手的漏洞调整。'],
+  ['All-in / Side Pot', '把剩余筹码全部推入。筹码不够 Call 的人 All-in 后，多出来的部分形成 Side Pot（边池），他只能赢 Main Pot（主池）。'],
+  ['Fold / Check / Call / Bet / Raise', '弃牌 / 过牌（不加钱，把行动交给下一个人，只有没人 Bet 时才能 Check）/ 跟注 / 下注 / 加注。'],
+  ['TAG / LAG / Nit / Station / Fish', '紧凶 / 松凶 / 紧弱 / 跟注站 / 新手，是常见的对手类型，也是牌桌上 AI 的风格标签。'],
 ];
 
 export default function Rules() {
@@ -51,15 +53,15 @@ export default function Rules() {
       <section className="panel">
         <h2>一手牌的流程</h2>
         <ol>
-          <li><b>下盲注</b>：庄位（BTN）左边两位分别下小盲（0.5BB）和大盲（1BB）。</li>
-          <li><b>翻前</b>：每人发两张底牌，从大盲左边（UTG）开始行动：弃牌、跟注或加注。</li>
-          <li><b>翻牌</b>：发三张公共牌，从庄位左边第一个还在牌局里的人开始，可以过牌或下注。</li>
-          <li><b>转牌</b>：发第四张公共牌，再一轮下注。</li>
-          <li><b>河牌</b>：发第五张公共牌，最后一轮下注。</li>
-          <li><b>摊牌</b>：剩下的玩家亮牌比大小，最大的赢走底池。中途其他人都弃牌的话，剩下的人直接赢。</li>
+          <li><b>下盲注 Post Blinds</b>：庄位（BTN）左边两位分别下小盲（0.5BB）和大盲（1BB）。</li>
+          <li><b>Preflop</b>：每人发两张底牌，从大盲左边（UTG）开始行动：Fold、Call 或 Raise。</li>
+          <li><b>Flop</b>：发三张公共牌，从庄位左边第一个还在牌局里的人开始，可以 Check 或 Bet。</li>
+          <li><b>Turn</b>：发第四张公共牌，再一轮 Bet。</li>
+          <li><b>River</b>：发第五张公共牌，最后一轮 Bet。</li>
+          <li><b>Showdown</b>：剩下的玩家亮牌比大小，最大的赢走 Pot。中途其他人都 Fold 的话，剩下的人直接赢。</li>
         </ol>
         <p className="muted">
-          最小加注：至少加到「当前注 + 上一次加注的幅度」。例如大盲 1BB，第一个加注最少到 2BB；有人加到 3BB（加了 2BB），再加最少到 5BB。
+          Min-Raise（最小加注）：至少加到「当前注 + 上一次 Raise 的幅度」。例如大盲 1BB，第一个 Raise 最少到 2BB；有人 Raise 到 3BB（加了 2BB），再 Raise 最少到 5BB。
         </p>
       </section>
 
@@ -76,9 +78,9 @@ export default function Rules() {
         <h2>新手建议</h2>
         <ul>
           <li>位置越靠前，玩的牌越少。UTG 只玩约 15% 的手牌，BTN 可以玩到 40% 以上。</li>
-          <li>入池尽量加注，少平跟。</li>
-          <li>对手下注后要比较「胜率」和「底池赔率」，别因为已经投入很多就硬跟。</li>
-          <li>别诈唬跟注站，多对他们价值下注。</li>
+          <li>入池尽量 Raise，少 Limp。</li>
+          <li>对手 Bet 后要比较 Equity 和 Pot Odds，别因为已经投入很多就硬 Call。</li>
+          <li>别 Bluff 跟注站（Station），多对他们 Value Bet。</li>
           <li>每打一段时间去「手牌记录」看 VPIP / PFR 和各位置盈亏，找自己的漏洞。</li>
         </ul>
       </section>

@@ -181,11 +181,11 @@ main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
 .rules { max-width: 900px; margin: 0 auto; }
 .rules li { margin: 6px 0; line-height: 1.6; }
 .rank-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.rank-row { display: grid; grid-template-columns: 24px 90px 190px 1fr; align-items: center; gap: 12px; }
+.rank-row { display: grid; grid-template-columns: 24px 190px 190px 1fr; align-items: center; gap: 12px; }
 .rank-no { color: var(--muted); text-align: right; }
 .rank-name { font-weight: 700; }
 .rank-cards { display: flex; gap: 3px; }
-.terms div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.terms div { display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .terms dt { font-weight: 700; color: var(--gold); }
 .terms dd { margin: 0; line-height: 1.6; }
 
@@ -200,7 +200,8 @@ main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
   .card { width: 36px; height: 50px; }
   .card.small { width: 26px; height: 36px; }
   .board { gap: 3px; }
-  .rank-row { grid-template-columns: 20px 70px 1fr; }
+  .rank-row { grid-template-columns: 20px 1fr; }
+  .rank-row > .rank-cards { grid-column: 2 / -1; }
   .rank-row > .muted { grid-column: 2 / -1; font-size: 0.85rem; }
   .by-pos { grid-template-columns: repeat(3, 1fr); }
 }

@@ -23,11 +23,11 @@ export interface BotProfile {
 }
 
 export const BOT_PROFILES: Record<BotStyle, BotProfile> = {
-  tag: { label: '紧凶', desc: '标准好牌手：入池紧，入池后积极下注', loose: 1, threeBet: 0.05, callRaise: 0.12, aggression: 0.7, bluff: 0.18, callLoose: 0, limp: 0 },
-  lag: { label: '松凶', desc: '玩很多手牌，经常加注和诈唬', loose: 1.5, threeBet: 0.09, callRaise: 0.18, aggression: 0.85, bluff: 0.32, callLoose: 0.03, limp: 0 },
-  nit: { label: '紧弱', desc: '只玩大牌，很少诈唬，下注就要小心', loose: 0.65, threeBet: 0.025, callRaise: 0.07, aggression: 0.45, bluff: 0.05, callLoose: -0.04, limp: 0 },
-  station: { label: '跟注站', desc: '什么都跟，很少主动加注，别诈唬他', loose: 1.4, threeBet: 0.02, callRaise: 0.35, aggression: 0.25, bluff: 0.04, callLoose: 0.12, limp: 0.5 },
-  fish: { label: '新手', desc: '松散随意，常常平跟入池，打法不稳定', loose: 1.8, threeBet: 0.03, callRaise: 0.3, aggression: 0.35, bluff: 0.12, callLoose: 0.08, limp: 0.6 },
+  tag: { label: 'TAG', desc: '标准好牌手：入池紧，入池后积极下注', loose: 1, threeBet: 0.05, callRaise: 0.12, aggression: 0.7, bluff: 0.18, callLoose: 0, limp: 0 },
+  lag: { label: 'LAG', desc: '玩很多手牌，经常加注和诈唬', loose: 1.5, threeBet: 0.09, callRaise: 0.18, aggression: 0.85, bluff: 0.32, callLoose: 0.03, limp: 0 },
+  nit: { label: 'Nit', desc: '只玩大牌，很少诈唬，下注就要小心', loose: 0.65, threeBet: 0.025, callRaise: 0.07, aggression: 0.45, bluff: 0.05, callLoose: -0.04, limp: 0 },
+  station: { label: 'Station', desc: '什么都跟，很少主动加注，别诈唬他', loose: 1.4, threeBet: 0.02, callRaise: 0.35, aggression: 0.25, bluff: 0.04, callLoose: 0.12, limp: 0.5 },
+  fish: { label: 'Fish', desc: '松散随意，常常平跟入池，打法不稳定', loose: 1.8, threeBet: 0.03, callRaise: 0.3, aggression: 0.35, bluff: 0.12, callLoose: 0.08, limp: 0.6 },
 };
 
 /** Baseline 6-max 100bb open-raise ranges (share of all hands). */

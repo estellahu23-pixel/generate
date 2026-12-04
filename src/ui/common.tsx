@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, RANKS, SUIT_SYMBOLS, rankOf, suitOf } from '../engine/cards';
-import { ACTION_NAMES_ZH, LoggedAction } from '../engine/game';
+import { ACTION_NAMES, LoggedAction } from '../engine/game';
 
 export const fmtBB = (chips: number, bb: number) => {
   const v = Math.round((chips / bb) * 10) / 10;
@@ -10,12 +10,12 @@ export const fmtBB = (chips: number, bb: number) => {
 export const fmtSigned = (chips: number, bb: number) => (chips > 0 ? '+' : '') + fmtBB(chips, bb);
 
 export function describeAction(a: LoggedAction, bb: number): string {
-  const base = ACTION_NAMES_ZH[a.type];
+  const base = ACTION_NAMES[a.type];
   let s = base;
   if (a.type === 'bet') s += ` ${fmtBB(a.to!, bb)}`;
-  else if (a.type === 'raise') s = `加注到 ${fmtBB(a.to!, bb)}`;
+  else if (a.type === 'raise') s = `Raise to ${fmtBB(a.to!, bb)}`;
   else if (a.type === 'call' || a.type === 'post') s += ` ${fmtBB(a.amount, bb)}`;
-  if (a.allIn) s += '（全下）';
+  if (a.allIn) s += ' (All-in)';
   return s;
 }
 

@@ -2,11 +2,11 @@ import { Card, freshDeck, shuffle } from './cards';
 import { evaluate, HandValue } from './evaluator';
 
 export type Street = 'preflop' | 'flop' | 'turn' | 'river';
-export const STREET_NAMES_ZH: Record<Street, string> = { preflop: '翻前', flop: '翻牌', turn: '转牌', river: '河牌' };
+export const STREET_NAMES: Record<Street, string> = { preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River' };
 
 export type ActionType = 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'post';
-export const ACTION_NAMES_ZH: Record<ActionType, string> = {
-  fold: '弃牌', check: '过牌', call: '跟注', bet: '下注', raise: '加注', post: '下盲',
+export const ACTION_NAMES: Record<ActionType, string> = {
+  fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', post: 'Post',
 };
 
 export const POSITIONS_6MAX = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'];

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { BOT_PROFILES, BotStyle } from '../ai/bot';
-import { STREET_NAMES_ZH } from '../engine/game';
+import { STREET_NAMES } from '../engine/game';
 import {
   buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, loadHands, updateNote,
 } from '../storage';
@@ -56,11 +56,11 @@ export default function History({ version, onChange }: { version: number; onChan
         <Stat label="总手数" value={String(stats.hands)} />
         <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />
         <Stat label="BB/100 手" value={stats.bbPer100.toFixed(1)} tone={stats.bbPer100 >= 0 ? 'pos' : 'neg'} />
-        <Stat label="VPIP 入池率" value={pct(stats.vpip)} hint="主动往底池放钱的比例，6 人桌常见 22–28%" />
-        <Stat label="PFR 翻前加注" value={pct(stats.pfr)} hint="翻前加注的比例，一般比 VPIP 低 3–6 个点" />
-        <Stat label="3Bet" value={pct(stats.threeBet)} hint="面对一次加注时再加注的比例，常见 6–10%" />
-        <Stat label="WTSD 摊牌率" value={pct(stats.wtsd)} hint="看到翻牌后打到摊牌的比例，常见 25–32%" />
-        <Stat label="W$SD 摊牌胜率" value={pct(stats.wsd)} hint="摊牌时赢的比例，50% 以上比较健康" />
+        <Stat label="VPIP" value={pct(stats.vpip)} hint="主动入池的比例，6 人桌常见 22–28%" />
+        <Stat label="PFR" value={pct(stats.pfr)} hint="Preflop Raise 的比例，一般比 VPIP 低 3–6 个点" />
+        <Stat label="3Bet" value={pct(stats.threeBet)} hint="面对一次 Raise 时再 Raise 的比例，常见 6–10%" />
+        <Stat label="WTSD" value={pct(stats.wtsd)} hint="看到 Flop 后打到 Showdown 的比例，常见 25–32%" />
+        <Stat label="W$SD" value={pct(stats.wsd)} hint="Showdown 时赢的比例，50% 以上比较健康" />
       </div>
 
       {stats.hands > 0 && (
@@ -83,7 +83,7 @@ export default function History({ version, onChange }: { version: number; onChan
           <option value="all">全部</option>
           <option value="won">赢的</option>
           <option value="lost">输的</option>
-          <option value="showdown">我摊牌的</option>
+          <option value="showdown">我 Showdown 的</option>
           <option value="noted">有备注的</option>
         </select>
         <button onClick={doExport} disabled={!hands.length}>导出</button>
@@ -190,10 +190,10 @@ function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => vo
       <TableView
         seats={seats}
         board={hand.board.slice(0, step.boardCount)}
-        potText={`底池 ${fmtBB(isEnd ? totalPot : potNow, bb)}`}
+        potText={`Pot ${fmtBB(isEnd ? totalPot : potNow, bb)}`}
         center={
           <div className="replay-step">
-            {isEnd ? '结算' : step.action ? `${STREET_NAMES_ZH[step.street as keyof typeof STREET_NAMES_ZH]}：${hand.players[step.action.seat].name} ${describeAction(step.action, bb)}` : STREET_NAMES_ZH[step.street as keyof typeof STREET_NAMES_ZH]}
+            {isEnd ? '结算' : step.action ? `${STREET_NAMES[step.street as keyof typeof STREET_NAMES]}：${hand.players[step.action.seat].name} ${describeAction(step.action, bb)}` : STREET_NAMES[step.street as keyof typeof STREET_NAMES]}
           </div>
         }
       />
@@ -208,7 +208,7 @@ function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => vo
         <h3>备注 / 复盘</h3>
         <textarea
           value={note}
-          placeholder="这手牌哪里打得好或不好？比如：河牌应该弃牌，对手松凶但这条线很强…"
+          placeholder="这手牌哪里打得好或不好？比如：River 应该 Fold，对手松凶但这条线很强…"
           onChange={(e) => setNote(e.target.value)}
           onBlur={() => { updateNote(hand.id, note); onChange(); }}
         />

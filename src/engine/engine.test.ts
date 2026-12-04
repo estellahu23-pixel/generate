@@ -8,7 +8,7 @@ const ev = (s: string) => evaluate(parseCards(s));
 
 describe('evaluator', () => {
   it('detects every category', () => {
-    expect(ev('As Ks Qs Js Ts 2c 3d').name).toBe('皇家同花顺');
+    expect(ev('As Ks Qs Js Ts 2c 3d').name).toBe('Royal Flush');
     expect(ev('9h 8h 7h 6h 5h Ac Ad').category).toBe(HandCategory.StraightFlush);
     expect(ev('Ah 2h 3h 4h 5h Kc Kd').category).toBe(HandCategory.StraightFlush);
     expect(ev('7c 7d 7h 7s 2c 3d 9h').category).toBe(HandCategory.Quads);

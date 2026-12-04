@@ -12,7 +12,7 @@ export enum HandCategory {
   StraightFlush,
 }
 
-export const CATEGORY_NAMES_ZH = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'];
+export const CATEGORY_NAMES = ['High Card', 'One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush'];
 
 export interface HandValue {
   /** Higher is better; comparable across any two hands. */
@@ -49,8 +49,8 @@ export function evaluate(cards: Card[]): HandValue {
     bySuit[suitOf(c)].push(c);
   }
   const make = (category: HandCategory, best: Card[], ranks: number[]): HandValue => {
-    let name = CATEGORY_NAMES_ZH[category];
-    if (category === HandCategory.StraightFlush && ranks[0] === 12) name = '皇家同花顺';
+    let name = CATEGORY_NAMES[category];
+    if (category === HandCategory.StraightFlush && ranks[0] === 12) name = 'Royal Flush';
     return { score: encode(category, ranks), category, best, name };
   };
 

@@ -3,7 +3,7 @@ import { BOT_PROFILES, BotStyle, decide, OPEN_RANGE } from '../ai/bot';
 import { handLabel } from '../engine/cards';
 import { equityVsRandom, preflopPercentile } from '../engine/equity';
 import {
-  applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES_ZH,
+  applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES,
 } from '../engine/game';
 import { addHand, recordFromGame } from '../storage';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
@@ -116,7 +116,7 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
       isButton: (game ? game.button : button) === i,
       acting: game?.toAct === i,
       winner,
-      actionText: res ? (res.net[i] > 0 ? fmtSigned(res.net[i], BB) : undefined) : gp?.folded ? '弃牌' : last ? describeAction(last, BB) : undefined,
+      actionText: res ? (res.net[i] > 0 ? fmtSigned(res.net[i], BB) : undefined) : gp?.folded ? 'Fold' : last ? describeAction(last, BB) : undefined,
       handName: shown?.name,
       bestCards: shown?.best,
       isHero: i === 0,
@@ -127,8 +127,8 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
     ? game.result.pots.map((pot, k) => {
         const names = pot.winners.map((w) => game.players[w].name).join('、');
         const how = game.result!.showdown ? `（${game.result!.shown[pot.winners[0]].name}）` : '';
-        const label = game.result!.pots.length > 1 ? (k === 0 ? '主池' : `边池${k}`) : '底池';
-        return `${names} 赢得${label} ${fmtBB(pot.amount, BB)}${how}`;
+        const label = game.result!.pots.length > 1 ? (k === 0 ? 'Main Pot' : `Side Pot ${k}`) : 'Pot';
+        return `${names} 赢得 ${label} ${fmtBB(pot.amount, BB)}${how}`;
       })
     : [];
 
@@ -154,7 +154,7 @@ export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) 
         <TableView
           seats={seats}
           board={game?.board ?? []}
-          potText={game ? `底池 ${fmtBB(potSize(game), BB)}` : ''}
+          potText={game ? `Pot ${fmtBB(potSize(game), BB)}` : ''}
           center={
             !game ? (
               <button className="primary big" onClick={deal}>开始发牌</button>
@@ -198,12 +198,12 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
     game.street === 'preflop'
       ? facing <= game.bb
         ? [['2.5BB', 2.5 * game.bb], ['3BB', 3 * game.bb], ['4BB', 4 * game.bb]]
-        : [['3倍', facing * 3], ['4倍', facing * 4]]
+        : [['3x', facing * 3], ['4x', facing * 4]]
       : [
-          ['1/3池', facing + (pot + legal.callAmount) / 3],
-          ['1/2池', facing + (pot + legal.callAmount) / 2],
-          ['2/3池', facing + ((pot + legal.callAmount) * 2) / 3],
-          ['满池', facing + pot + legal.callAmount],
+          ['1/3 Pot', facing + (pot + legal.callAmount) / 3],
+          ['1/2 Pot', facing + (pot + legal.callAmount) / 2],
+          ['2/3 Pot', facing + ((pot + legal.callAmount) * 2) / 3],
+          ['Pot', facing + pot + legal.callAmount],
         ];
   const clamp = (v: number) => Math.max(legal.minTo, Math.min(legal.maxTo, Math.round(v / game.sb) * game.sb));
   const isBet = facing === 0;
@@ -212,18 +212,18 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
   return (
     <div className="action-bar">
       <div className="buttons">
-        {legal.canFold && <button className="fold" onClick={() => act({ type: 'fold' })}>弃牌</button>}
+        {legal.canFold && <button className="fold" onClick={() => act({ type: 'fold' })}>Fold</button>}
         {legal.canCheck ? (
-          <button className="call" onClick={() => act({ type: 'check' })}>过牌</button>
+          <button className="call" onClick={() => act({ type: 'check' })}>Check</button>
         ) : (
           <button className="call" onClick={() => act({ type: 'call' })}>
-            跟注 {fmtBB(legal.callAmount, game.bb)}
-            {legal.callAmount >= game.players[0].stack ? '（全下）' : ''}
+            Call {fmtBB(legal.callAmount, game.bb)}
+            {legal.callAmount >= game.players[0].stack ? ' (All-in)' : ''}
           </button>
         )}
         {legal.canRaise && (
           <button className="raise" onClick={() => act({ type: 'raise', to })}>
-            {allIn ? '全下' : isBet ? '下注' : '加注到'} {fmtBB(to, game.bb)}
+            {allIn ? 'All-in' : isBet ? 'Bet' : 'Raise to'} {fmtBB(to, game.bb)}
           </button>
         )}
       </div>
@@ -232,7 +232,7 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
           {presets.map(([label, v]) => (
             <button key={label} className="preset" onClick={() => setTo(clamp(v))}>{label}</button>
           ))}
-          <button className="preset" onClick={() => setTo(legal.maxTo)}>全下</button>
+          <button className="preset" onClick={() => setTo(legal.maxTo)}>All-in</button>
           <input
             type="range"
             min={legal.minTo}
@@ -267,36 +267,36 @@ function Hints({ game }: { game: GameState }) {
     <div className="panel hints">
       <h3>提示</h3>
       <div className="hint-row"><span>你的位置</span><b>{pos}</b></div>
-      <div className="hint-row"><span>起手牌</span><b>{label}（前 {(pct * 100).toFixed(0)}%）</b></div>
+      <div className="hint-row"><span>Hand</span><b>{label}（前 {(pct * 100).toFixed(0)}%）</b></div>
       {game.street === 'preflop' && preRaises === 0 && pos !== 'BB' && (
         <div className="hint-note">
-          {pos} 位置标准开局范围约为前 {(OPEN_RANGE[pos] * 100).toFixed(0)}% 的手牌，
-          这手牌{pct <= OPEN_RANGE[pos] ? <b className="pos">在范围内，可以加注开池</b> : <b className="neg">在范围外，通常弃牌</b>}。
+          {pos} 位置标准 Open 范围约为前 {(OPEN_RANGE[pos] * 100).toFixed(0)}% 的手牌，
+          这手牌{pct <= OPEN_RANGE[pos] ? <b className="pos">在范围内，可以 Raise 开池</b> : <b className="neg">在范围外，通常 Fold</b>}。
         </div>
       )}
       {game.street === 'preflop' && preRaises === 1 && (
         <div className="hint-note">
-          面对一次加注：前 ~5% 的强牌（如 QQ+、AK）可以 3bet，前 ~12% 可以考虑跟注
-          {pos === 'BB' ? '（大盲位价格好，可以再宽一些）' : ''}，其余一般弃牌。
+          面对一次 Raise：前 ~5% 的强牌（如 QQ+、AK）可以 3Bet，前 ~12% 可以考虑 Call
+          {pos === 'BB' ? '（大盲位价格好，可以再宽一些）' : ''}，其余一般 Fold。
         </div>
       )}
       <div className="hint-row">
-        <span>胜率（对 {opponents} 个随机手牌）</span>
+        <span>Equity（对 {opponents} 个随机手牌）</span>
         <b>{(equity * 100).toFixed(1)}%</b>
       </div>
       {legal && legal.callAmount > 0 && (
         <>
           <div className="hint-row">
-            <span>底池赔率（需要的胜率）</span>
+            <span>Pot Odds（需要的 Equity）</span>
             <b>{((legal.callAmount / (pot + legal.callAmount)) * 100).toFixed(1)}%</b>
           </div>
           <div className="hint-note">
-            跟注 {fmtBB(legal.callAmount, game.bb)} 去赢 {fmtBB(pot, game.bb)}。
-            胜率高于底池赔率时跟注才长期赚钱。注意：对手下注时手牌通常比随机牌强，实际胜率会更低。
+            Call {fmtBB(legal.callAmount, game.bb)} 去赢 {fmtBB(pot, game.bb)}。
+            Equity 高于 Pot Odds 时 Call 才长期赚钱。注意：对手 Bet 时手牌通常比随机牌强，实际 Equity 会更低。
           </div>
         </>
       )}
-      <div className="hint-foot">胜率是对随机手牌的模拟结果，不是 GTO 解。GTO 范围表会在后续版本加入。</div>
+      <div className="hint-foot">Equity 是对随机手牌的模拟结果，不是 GTO 解。GTO 范围表会在后续版本加入。</div>
     </div>
   );
 }
@@ -319,7 +319,7 @@ function HandLog({ game }: { game: GameState | null }) {
           <div key={i}>
             {header && (
               <div className="log-street">
-                {STREET_NAMES_ZH[a.street]}
+                {STREET_NAMES[a.street]}
                 {boardN > 0 && <span className="log-board">{game.board.slice(0, boardN).map((c) => <CardView key={c} card={c} small />)}</span>}
               </div>
             )}
