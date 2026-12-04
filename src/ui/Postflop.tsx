@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Card } from '../engine/cards';
 import { emptyPStats, loadPStats, nextPQuestion, PQuestion, PStats, PType, PTYPES, recordP, savePStats } from '../postflop/drills';
-import { CardView } from './common';
+import { recordPost } from '../train/record';
+import { PostflopQuestionCard } from './questions';
 
 const TYPES_KEY = 'poker.postDrillTypes.v1';
 const GROUPS = [...new Set(PTYPES.map((t) => t.group))];
@@ -15,68 +15,33 @@ function loadTypes(): PType[] {
   return PTYPES.map((t) => t.type);
 }
 
-function CardRow({ label, cards, best }: { label: string; cards: Card[]; best?: Card[] }) {
-  return (
-    <div className="pf-row">
-      <span className="pf-label">{label}</span>
-      <div className="pf-cards">
-        {cards.map((c) => <CardView key={c} card={c} highlight={!!best && best.includes(c)} dim={!!best && !best.includes(c)} />)}
-      </div>
-    </div>
-  );
-}
-
 export default function Postflop() {
   const [types, setTypes] = useState<PType[]>(loadTypes);
   const [q, setQ] = useState<PQuestion>(() => nextPQuestion(types));
-  const [picked, setPicked] = useState<number | null>(null);
+  const [qn, setQn] = useState(0);
   const [stats, setStats] = useState<PStats>(loadPStats);
   const [session, setSession] = useState({ n: 0, ok: 0, streak: 0 });
 
   useEffect(() => localStorage.setItem(TYPES_KEY, JSON.stringify(types)), [types]);
   const typesKey = types.join();
-  useEffect(() => { setQ(nextPQuestion(types)); setPicked(null); }, [typesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setQ(nextPQuestion(types)); setQn((n) => n + 1); }, [typesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = useCallback((i: number) => {
-    if (picked !== null) return;
-    const ok = i === q.answer;
+  const onAnswer = useCallback((ok: boolean) => {
     const streak = ok ? session.streak + 1 : 0;
-    setPicked(i);
     setSession((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0), streak }));
     setStats((s) => { const n = recordP(s, q.type, ok, streak); savePStats(n); return n; });
-  }, [picked, q, session.streak]);
+    recordPost(q, ok);
+  }, [q, session.streak]);
 
-  const next = useCallback(() => { setQ(nextPQuestion(types)); setPicked(null); }, [types]);
-
-  // Keyboard: 1-4 to answer, Enter / Space / N for the next question.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement;
-      if (t.closest('input, select, textarea')) return;
-      const k = e.key.toLowerCase();
-      if (picked === null) {
-        const n = Number(k);
-        if (n >= 1 && n <= q.options.length) submit(n - 1);
-      } else if (k === 'enter' || k === ' ' || k === 'n') {
-        if (t.tagName === 'BUTTON' && k !== 'n') return;
-        e.preventDefault();
-        next();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [picked, q, submit, next]);
+  const next = useCallback(() => { setQ(nextPQuestion(types)); setQn((n) => n + 1); }, [types]);
 
   const toggle = (t: PType) => setTypes((ts) => (ts.includes(t) ? (ts.length > 1 ? ts.filter((x) => x !== t) : ts) : [...ts, t]));
   const only = (t: PType) => setTypes([t]);
-  const ok = picked !== null && picked === q.answer;
   const meta = PTYPES.find((t) => t.type === q.type)!;
   const reset = () => {
     if (!confirm('清空翻后训练的记录？')) return;
     const e = emptyPStats(); savePStats(e); setStats(e); setSession({ n: 0, ok: 0, streak: 0 });
   };
-  const sd = q.shown;
 
   return (
     <div className="drill postflop">
@@ -95,74 +60,13 @@ export default function Postflop() {
       </section>
 
       <div className="drill-body">
-        <section className="panel drill-card">
-          <div className="drill-meta">
-            <span className="drill-tag">{meta.group} · {meta.name}</span>
-            <span className="muted">{meta.desc}</span>
-          </div>
-          <p className="drill-situation">{q.prompt}</p>
-
-          {(q.hero || q.board) && (
-            <div className="pf-table">
-              {q.hero && <CardRow label="你" cards={q.hero} best={picked !== null ? sd?.[0].best : undefined} />}
-              {q.villain && <CardRow label="对手" cards={q.villain} best={picked !== null ? sd?.[1].best : undefined} />}
-              {q.board && <CardRow label="公共牌" cards={q.board} />}
-            </div>
-          )}
-          {q.pot !== undefined && (
-            <div className="pf-money">
-              <div><span>底池</span><b>{q.pot}BB</b></div>
-              <div><span>{q.type === 'bluff' ? '你下注' : '对手下注'}</span><b>{q.bet}BB</b></div>
-            </div>
-          )}
-
-          <div className={`pf-options n${q.options.length}`}>
-            {q.options.map((o, i) => (
-              <button key={o} disabled={picked !== null}
-                className={['pf-option', picked === i && 'picked', picked !== null && i === q.answer && 'is-best'].filter(Boolean).join(' ')}
-                onClick={() => submit(i)}>
-                <kbd>{i + 1}</kbd>{o}
-              </button>
-            ))}
-          </div>
-
-          {picked !== null && (
-            <div className={`drill-result ${ok ? 'correct' : 'wrong'}`} role="status">
-              <div className="drill-verdict">
-                <span className="verdict-mark" aria-hidden="true">{ok ? '✓' : '×'}</span>
-                {ok ? '正确' : `不对，答案是 ${q.options[q.answer]}`}
-              </div>
-              {q.formula && <div className="pf-formula">{q.formula}</div>}
-              <p className="drill-explain">{q.explain}</p>
-              {sd && (
-                <div className="pf-shown">
-                  {sd.map((s) => (
-                    <div key={s.who}>
-                      <span className="pf-label">{s.who}</span>
-                      <div className="pf-best"><b>{s.name}</b><span className="pf-outs-cards">{s.best.map((c) => <CardView key={c} card={c} small />)}</span></div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {q.outs && (
-                <div className="pf-outs">
-                  <span className="pf-label">Outs {q.outs.length}</span>
-                  <div className="pf-outs-cards">{q.outs.map((o) => <CardView key={o.card} card={o.card} small />)}</div>
-                  {!!q.ties?.length && (
-                    <>
-                      <span className="pf-label">平分 {q.ties.length}</span>
-                      <div className="pf-outs-cards">{q.ties.map((c) => <CardView key={c} card={c} small dim />)}</div>
-                    </>
-                  )}
-                </div>
-              )}
-              <div className="drill-next">
-                <button className="primary" onClick={next} ref={(el) => el?.focus({ preventScroll: true })}>下一题 <kbd>Enter</kbd></button>
-                {types.length > 1 && <button className="link" onClick={() => only(q.type)}>只练「{meta.name}」</button>}
-              </div>
-            </div>
-          )}
-        </section>
+        <PostflopQuestionCard
+          key={qn}
+          q={q}
+          onAnswer={onAnswer}
+          onNext={next}
+          extra={types.length > 1 && <button className="link" onClick={() => only(q.type)}>只练「{meta.name}」</button>}
+        />
 
         <aside className="drill-side">
           <section className="panel drill-stats">

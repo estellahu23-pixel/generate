@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Answer, DrillOptions, DrillStats, emptyStats, grade, loadDrillStats, nextQuestion, Pool, Question, recordAnswer,
-  saveDrillStats, situation, Verdict, weakSpots,
+  DrillOptions, DrillStats, emptyStats, loadDrillStats, nextQuestion, Pool, Question, recordAnswer,
+  saveDrillStats, Verdict, weakSpots,
 } from '../gto/drill';
-import { freqOf, SPOT_BY_ID, SpotKind } from '../gto/ranges';
-import { CardView } from './common';
-import { describeFreq, FreqBar, RangeGrid } from './Ranges';
+import { SPOT_BY_ID, SpotKind } from '../gto/ranges';
+import { recordRange } from '../train/record';
+import { RangeGrid } from './Ranges';
+import { RangeQuestionCard } from './questions';
 
 const KINDS: [SpotKind, string][] = [
   ['rfi', 'Open 开池'],
@@ -28,7 +29,6 @@ function loadOpts(): Omit<DrillOptions, 'spotId'> {
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const VERDICT_TEXT: Record<Verdict, string> = { correct: '正确', mixed: '可以，但不是主要打法', wrong: '不对' };
 
 export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
   lockedSpot?: string;
@@ -40,7 +40,8 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
   const opts: DrillOptions = useMemo(() => ({ ...base, spotId: lockedSpot }), [base, lockedSpot]);
   const [stats, setStats] = useState<DrillStats>(loadDrillStats);
   const [q, setQ] = useState<Question>(() => nextQuestion(opts, stats));
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [qn, setQn] = useState(0);
   const [session, setSession] = useState({ n: 0, ok: 0, streak: 0 });
 
   useEffect(() => localStorage.setItem(OPTS_KEY, JSON.stringify(base)), [base]);
@@ -49,54 +50,32 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
   const optsKey = `${opts.kinds.join()}|${opts.pool}|${opts.spotId ?? ''}`;
   useEffect(() => {
     setQ((prev) => nextQuestion(opts, loadDrillStats(), prev));
-    setAnswer(null);
+    setAnswered(false);
+    setQn((n) => n + 1);
   }, [optsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spot = SPOT_BY_ID.get(q.spotId)!;
-  const f = freqOf(spot, q.hand);
-  const verdict = answer ? grade(spot, q.hand, answer) : null;
   const missCount = stats.mistakes.length;
 
-  const submit = useCallback((a: Answer) => {
-    if (answer) return;
-    const v = grade(spot, q.hand, a);
+  const onAnswer = useCallback((v: Verdict) => {
     const ok = v !== 'wrong';
     const streak = ok ? session.streak + 1 : 0;
-    setAnswer(a);
+    setAnswered(true);
     setSession((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0), streak }));
     setStats((s) => {
       const next = recordAnswer(s, q, v, streak);
       saveDrillStats(next);
       return next;
     });
-  }, [answer, spot, q, session.streak]);
+    recordRange(q, v);
+  }, [q, session.streak]);
 
   const next = useCallback(() => {
     if (opts.pool === 'mistakes' && !stats.mistakes.length) setBase((b) => ({ ...b, pool: 'edge' }));
     setQ((prev) => nextQuestion(opts, stats, prev));
-    setAnswer(null);
+    setAnswered(false);
+    setQn((n) => n + 1);
   }, [opts, stats]);
-
-  // Keyboard: F / C / R to answer, Enter or Space for the next question.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement;
-      if (t.closest('input, select, textarea')) return;
-      const k = e.key.toLowerCase();
-      if (!answer) {
-        if (k === 'f') submit('fold');
-        else if (k === 'c' && spot.call.size > 0) submit('call');
-        else if (k === 'r') submit('raise');
-      } else if (k === 'enter' || k === ' ' || k === 'n') {
-        if (t.tagName === 'BUTTON' && k !== 'n') return; // let the focused button handle it
-        e.preventDefault();
-        next();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [answer, submit, next, spot]);
 
   const toggleKind = (k: SpotKind) =>
     setBase((b) => {
@@ -112,12 +91,6 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
     saveDrillStats(e);
     setStats(e);
     setSession({ n: 0, ok: 0, streak: 0 });
-  };
-
-  const btnClass = (a: Answer, base: string) => {
-    if (!answer) return base;
-    const v = grade(spot, q.hand, a);
-    return `${base} ${a === answer ? 'picked' : ''} ${f[a] > 0 ? (v === 'correct' ? 'is-best' : v === 'mixed' ? 'is-mixed' : '') : ''}`;
   };
 
   return (
@@ -152,47 +125,13 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
       </section>
 
       <div className="drill-body">
-        <section className="panel drill-card">
-          <div className="drill-meta">
-            <span className="drill-tag">{spot.title}</span>
-            <span className="muted">6 人桌 · 100BB</span>
-          </div>
-          <p className="drill-situation">{situation(spot)}</p>
-          <div className="drill-hand">
-            <div className="drill-cards">{q.cards.map((c) => <CardView key={c} card={c} />)}</div>
-            <div className="drill-hand-label">{q.hand}</div>
-          </div>
-
-          <div className="buttons drill-buttons">
-            <button className={btnClass('fold', 'fold')} onClick={() => submit('fold')} disabled={!!answer}>
-              Fold <kbd>F</kbd>
-            </button>
-            {spot.call.size > 0 && (
-              <button className={btnClass('call', 'call')} onClick={() => submit('call')} disabled={!!answer}>
-                Call <kbd>C</kbd>
-              </button>
-            )}
-            <button className={btnClass('raise', 'raise')} onClick={() => submit('raise')} disabled={!!answer}>
-              {spot.raiseLabel} <kbd>R</kbd>
-            </button>
-          </div>
-
-          {answer && verdict && (
-            <div className={`drill-result ${verdict}`} role="status">
-              <div className="drill-verdict">
-                <span className="verdict-mark" aria-hidden="true">{verdict === 'wrong' ? '×' : '✓'}</span>
-                {VERDICT_TEXT[verdict]}
-              </div>
-              <FreqBar f={f} className="lg" />
-              <div className="drill-freqs">{describeFreq(spot, f)}</div>
-              <p className="drill-explain">{explain(verdict, answer, f, spot.raiseLabel)}</p>
-              <div className="drill-next">
-                <button className="primary" onClick={next} ref={(el) => el?.focus({ preventScroll: true })}>下一题 <kbd>Enter</kbd></button>
-                <button className="link" onClick={() => onOpenChart(spot.id, q.hand)}>在范围表中查看</button>
-              </div>
-            </div>
-          )}
-        </section>
+        <RangeQuestionCard
+          key={qn}
+          q={q}
+          onAnswer={onAnswer}
+          onNext={next}
+          extra={<button className="link" onClick={() => onOpenChart(spot.id, q.hand)}>在范围表中查看</button>}
+        />
 
         <aside className="drill-side">
           <section className="panel drill-stats">
@@ -207,7 +146,7 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
             </div>
           </section>
 
-          {answer && (
+          {answered && (
             <section className="panel drill-mini">
               <h3>{spot.title}</h3>
               <RangeGrid spot={spot} hand={q.hand} compact />
@@ -237,14 +176,3 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
   );
 }
 
-function explain(v: Verdict, a: Answer, f: { raise: number; call: number; fold: number }, raiseLabel: string): string {
-  const name = (x: Answer) => (x === 'raise' ? raiseLabel : x === 'call' ? 'Call' : 'Fold');
-  const best = (['raise', 'call', 'fold'] as Answer[]).reduce((m, x) => (f[x] > f[m] ? x : m), 'raise');
-  if (v === 'correct') {
-    return f[a] >= 0.999 ? `这手牌在这个场景总是 ${name(a)}。` : `这是混合手牌，${name(a)} 占 ${pct(f[a])}，你的选择是主要打法。`;
-  }
-  if (v === 'mixed') return `${name(a)} 只占 ${pct(f[a])}，偶尔这样打没问题，但主要打法是 ${name(best)}（${pct(f[best])}）。不计入错题。`;
-  return f[a] > 0
-    ? `${name(a)} 只占 ${pct(f[a])}，太少了，应该 ${name(best)}（${pct(f[best])}）。已加入错题。`
-    : `范围表里这手牌从不 ${name(a)}，应该 ${name(best)}（${pct(f[best])}）。已加入错题。`;
-}

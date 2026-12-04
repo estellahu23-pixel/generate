@@ -5,6 +5,7 @@ import {
   build, defaultSetup, fromChips, ManualDraft, ManualSetup, POSITION_NAMES, resize, seatOrder, toChips, toRecord,
 } from '../manual/manual';
 import { addHand } from '../storage';
+import { learnFromHand } from '../train/record';
 import { CardPicker, CardSlot } from './cardpick';
 import { describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
@@ -101,6 +102,7 @@ export default function ManualEntry({ onCancel, onSaved }: { onCancel: () => voi
     try {
       const rec = toRecord(draft, built);
       addHand(rec);
+      learnFromHand(rec);
       localStorage.removeItem(DRAFT_KEY);
       onSaved(rec.id);
     } catch (e) {

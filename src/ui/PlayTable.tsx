@@ -8,6 +8,7 @@ import {
 import { ctxFromGame, Decision, gradePostflop, gradePreflop } from '../coach/coach';
 import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
+import { learnFromHand } from '../train/record';
 import { CoachSummary, DecisionItem, DecisionList } from './Coach';
 import { describeFreq, FreqBar, RangeFocus } from './Ranges';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
@@ -93,7 +94,9 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     if (game.result) {
       if (savedHand.current !== game.handNo) {
         savedHand.current = game.handNo;
-        addHand(recordFromGame(game, styles));
+        const rec = recordFromGame(game, styles);
+        addHand(rec);
+        learnFromHand(rec);
         setStacks(game.players.map((p) => p.stack));
         setSession((s) => ({ hands: s.hands + 1, net: s.net + game.result!.net[0] }));
         onHandSaved();

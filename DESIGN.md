@@ -81,6 +81,14 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Prompts:** a "需要你操作" step (fill the board, pick the winner) uses the warning-soft surface. The action buttons use the same ranked trio as the play table.
 - **Mobile:** the table preview is hidden, and the action log carries the same information.
 
+### Today (daily training and learning path)
+- **Home tab:** the app now opens on 今日, and the last-used tab is remembered. Two columns: the daily card (title, current stage, goal meter, the plan mix, a big primary start button, a goal seg-group) and the review-deck card (due/total and a bar per Leitner box).
+- **Streak:** a single Fraunces numeral in accent. No flames or confetti.
+- **Heatmap:** 16 weeks × 7 days of 14px cells, in four steps from surface-2 to accent. Today has an ink ring and future days are transparent. Summary numbers sit beside it so the panel isn't mostly empty on desktop.
+- **Path:** a numbered vertical list. The number disc is surface-2 by default, accent for the current stage and success with ✓ when done. Each milestone row is label + muted progress text, a 4px meter and a text link (去练 / 去打 / 去读). Stages are never locked.
+- **Session runner:** a progress bar header with a 暂停 button, and the shared question card (max 860px, centred) with a small "why" chip (复习 in accent-soft, 你的漏洞 in error-soft, others neutral). The finish screen shows three Fraunces numbers and one primary button.
+- **Shared cards:** the range and postflop question cards are now single components (`src/ui/questions.tsx`), used by both drill pages and the daily session.
+
 ### Postflop drills
 - **Shared layout:** it reuses the range-drill frame: a controls panel, the question card, and a 320px side column. The type chips are grouped by 读牌 / 算数 / 实战, with the group name as the picker label.
 - **Cards:** shown in labelled rows (你 / 对手 / 公共牌) at 60×84, or 50×70 on mobile. After a showdown answer, hole cards outside the best five are dimmed and the ones in it get the success ring.
@@ -136,6 +144,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the Today tab (daily session, spaced-repetition review deck, heatmap and learning path), and extracted the question cards into shared components.
 - 2026-12-04: added the postflop fundamentals drills page (翻后训练).
 - 2026-12-04: added coach mode (live feedback at the table, a review section in the replay, and the leak report under hand history).
 - 2026-12-04: added manual hand entry. The table layout now supports 2–9 seats with the hero rotated to the bottom.
