@@ -94,6 +94,10 @@ function contextLine(spot: Spot): string {
     if (spot.hero === 'SB') return `SB 只需要打过 BB 一个人，范围很宽（约 ${pct(1 - t.fold)} 的牌），但翻牌后永远没有位置。`;
     return `9 人桌 ${spot.hero} 后面还有 ${n} 个人没说话，${n >= 6 ? '比 6 人桌的 UTG 还多，有人拿到大牌的机会更大，范围要比 6 人桌更紧' : n >= 4 ? '范围和 6 人桌同名位置差不多' : '只剩后位和盲注，偷盲很划算，范围可以很宽'}（这张表大约开 ${pct(1 - t.fold)} 的牌）。线下对手跟注偏多、诈唬偏少，开池范围以有价值的牌为主。`;
   }
+  if (spot.kind === 'bvb') {
+    if (spot.hero === 'BB') return `SB Limp 后只剩你们两个人，而且你翻牌后有位置。你可以免费看 Flop，所以永远不弃牌；大约 ${pct(t.raise)} 的牌加注（强牌拿价值，加一些很难打的弱牌当诈唬），其余 Check。`;
+    return `只剩 BB 一个人，Limp 只要补 0.5BB，所以 SB 能玩约 ${pct(1 - t.fold)} 的牌：最强的和一部分很难打的弱牌 Raise（约 ${pct(t.raise)}），中间的牌 Limp（约 ${pct(t.call)}），这样 BB 很难针对你。`;
+  }
   if (spot.kind === 'iso') {
     if (spot.hero === 'BB') return `你已经投了 1BB，可以免费看 Flop，所以不该弃牌。翻牌后没有位置，只用强牌（约 ${pct(t.raise)}）加注，把底池做大。`;
     return `Limper 的范围通常很弱（强牌一般会加注），Iso Raise 能把他隔离成单挑、拿到主动权，还常常直接赢下底池；能玩但不够强的牌跟着 Limp 便宜看 Flop。这张表大约 Iso Raise ${pct(t.raise)}、${spot.callLabel} ${pct(t.call)}。`;
@@ -119,6 +123,18 @@ function contextLine(spot: Spot): string {
 function raiseCallLine(spot: Spot, hand: string): string | null {
   if (spot.kind === 'rfi' || spot.kind === 'rfi9') return null;
   const f = freqOf(spot, hand);
+  if (spot.kind === 'bvb') {
+    const { hi, lo, pair } = parseHand(hand);
+    const strong = (pair && hi >= 7) || (hi === 12 && lo >= 8) || (hi >= 10 && lo >= 9);
+    if (spot.hero === 'BB') {
+      if (f.raise >= 0.5) return strong ? '加注拿价值：SB Limp 的范围里大多是中等牌，这手牌明显更强。' : '加注当诈唬：这手牌 Check 下去翻牌后也很难赢，不如加注让 SB 弃掉他的弱牌。';
+      if (f.raise > 0) return `可以偶尔加注（${pct(f.raise)}），主要是 Check：这手牌在小底池里有位置打，赢面不错。`;
+      return 'Check 看 Flop：有位置、免费，这手牌没必要把底池做大。';
+    }
+    if (f.raise >= 0.5) return strong ? 'Raise 拿价值：强牌要把底池做大，Limp 会让 BB 便宜看牌。' : 'Raise 当诈唬：这手牌 Limp 进去翻牌后很难赢，加注能直接拿下盲注，还让你的加注范围不全是强牌。';
+    if (f.call >= 0.5) return `Limp：这手牌能玩，但加注被 BB 3Bet 时很难办；补 0.5BB 看 Flop 最划算${f.raise > 0 ? `（也可以偶尔 Raise，${pct(f.raise)}）` : ''}。`;
+    return null;
+  }
   if (spot.kind === 'iso') {
     if (f.raise >= 0.5) return 'Iso Raise：这手牌比 Limper 的范围强很多，加注能拿价值，还能把后面的人赶走、翻牌后单挑有位置（或有主动权）。';
     if (spot.hero === 'BB' && f.call >= 0.5) return '直接 Check：免费看 Flop。这手牌加注后被跟注，没有位置会很难打。';
@@ -137,6 +153,6 @@ function raiseCallLine(spot: Spot, hand: string): string | null {
 
 export function whyLines(spot: Spot, hand: string): string[] {
   // In the BB facing a limp nothing folds: the family edge and "usually fold this" lines don't apply.
-  if (spot.kind === 'iso' && spot.hero === 'BB') return [raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
+  if ((spot.kind === 'iso' || spot.kind === 'bvb') && spot.hero === 'BB') return [raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
   return [familyLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
 }

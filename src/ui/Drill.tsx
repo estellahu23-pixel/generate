@@ -14,6 +14,7 @@ const KINDS: [SpotKind, string][] = [
   ['vs3bet', '面对 3Bet'],
   ['rfi9', '9 人桌 Open'],
   ['iso', '面对 Limp'],
+  ['bvb', '盲注对抗'],
 ];
 const POOLS: [Pool, string][] = [
   ['edge', '边缘牌'],

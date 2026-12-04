@@ -21,7 +21,7 @@ export type LeakTag =
   | 'rfi-tight' | 'rfi-loose' | 'limp'
   | 'vsopen-tight' | 'vsopen-loose-call' | 'vsopen-passive' | 'vsopen-loose-3bet'
   | 'vs3bet-overfold' | 'vs3bet-loose'
-  | 'iso-passive' | 'iso-loose'
+  | 'iso-passive' | 'iso-loose' | 'bvb'
   | 'post-bad-call' | 'post-tight-fold';
 
 export interface Decision {
@@ -75,6 +75,7 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
   'vsopen-loose-3bet': { title: '3Bet 太宽', advice: '3Bet 的牌要么够强拿价值，要么有阻断牌和可玩性（A5s 这类）。随便的牌 3Bet 被 4Bet 就只能弃。' },
   'vs3bet-overfold': { title: '被 3Bet 后弃牌太多', advice: '你开池后被 3Bet，范围表里有不少牌应该继续（跟注或 4Bet）。弃太多，对手 3Bet 你就稳赚。' },
   'iso-passive': { title: '面对 Limp 打得太被动', advice: '前面有人 Limp 时，强牌要 Iso Raise（4BB + 每多 1 个 Limper 加 1BB），把弱的 Limper 隔离成单挑。跟着 Limp 或弃掉都会少赚。' },
+  bvb: { title: '盲注对抗（SB Limp）打法有误', advice: 'SB 用混合 Limp 打法时：最强的牌和一部分很难打的弱牌 Raise，中间的牌 Limp，最差的 Fold。BB 面对 SB Limp 永远不弃牌，强牌和少量弱牌加注，其余 Check。' },
   'iso-loose': { title: '面对 Limp 玩得太宽', advice: '有人 Limp 不代表什么牌都能玩：弱的不同花牌跟着进池，翻牌后常常被压制。没有在表里的牌直接 Fold。' },
   'vs3bet-loose': { title: '被 3Bet 后继续得太宽', advice: '面对 3Bet，底池已经很大，弱牌继续会在翻牌后很难打。只用范围里的牌继续。' },
   'post-bad-call': { title: '翻牌后跟注价格不够', advice: '跟注前先算 Pot Odds：需要的胜率 = 跟注额 ÷（底池 + 跟注额）。胜率明显不够时，除非有很大的隐含赔率，否则应该弃牌。' },
@@ -84,6 +85,7 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
 function preflopLeak(kind: Spot['kind'], a: Answer, f: { raise: number; call: number; fold: number }): LeakTag {
   const cont = f.raise + f.call;
   if (kind === 'rfi' || kind === 'rfi9') return a === 'fold' ? 'rfi-tight' : a === 'call' ? 'limp' : 'rfi-loose';
+  if (kind === 'bvb') return 'bvb';
   if (kind === 'iso') {
     if (a === 'raise') return 'iso-loose';
     return f.raise >= 0.5 || (a === 'fold' && cont >= 0.5) ? 'iso-passive' : 'iso-loose';
@@ -103,8 +105,9 @@ export function gradePreflop(c: HandCtx, index: number): Decision | null {
   if (!ans || c.hole.length !== 2) return null;
   const look = spotFor({ n: c.n, button: c.button, heroSeat: c.heroSeat, bb: c.bb, stackStart: c.stackStart[c.heroSeat], actions: c.actions.slice(0, index) });
   if (!look.spot) return null;
-  const spot = look.spot;
   const hand = handLabel(c.hole[0], c.hole[1]);
+  // A limp from the SB is graded against the SB limp chart rather than the raise-or-fold one.
+  const spot = look.spot.hero === 'SB' && (look.spot.kind === 'rfi' || look.spot.kind === 'rfi9') && ans === 'call' ? SPOT_BY_ID.get('bvb-SB')! : look.spot;
   const f = freqOf(spot, hand);
   // In an open-raise spot a "call" is a limp.
   const open = spot.kind === 'rfi' || spot.kind === 'rfi9';
@@ -262,7 +265,7 @@ export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>):
         else if (spot.kind === 'vsOpen') {
           bump(fam.defend, spot.hero, spot.hero, cont, f.raise + f.call);
           bump(fam.threeBet, spot.hero, spot.hero, a === 'raise' ? 1 : 0, f.raise);
-        } else bump(fam.vs3bet, spot.hero, spot.hero, cont, f.raise + f.call);
+        } else if (spot.kind === 'vs3bet') bump(fam.vs3bet, spot.hero, spot.hero, cont, f.raise + f.call);
       }
     }
   }

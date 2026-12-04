@@ -151,6 +151,11 @@ export function weakSpots(s: DrillStats, minN = 5, limit = 3) {
 export function situation(spot: Spot): string {
   if (spot.kind === 'rfi') return `前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
   if (spot.kind === 'rfi9') return `9 人桌，前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
+  if (spot.kind === 'bvb') {
+    return spot.hero === 'BB'
+      ? '前面所有人都 Fold，SB 补了 0.5BB（Limp），轮到你在 BB（可以免费 Check）。'
+      : '前面所有人都 Fold，轮到你在 SB，只剩 BB 一个对手（可以 Limp：补 0.5BB）。';
+  }
   if (spot.kind === 'iso') {
     if (spot.hero === 'BB') return '前面有 1 人 Limp（跟 1BB），其他人都 Fold，轮到你在 BB（可以免费 Check）。';
     if (spot.hero === 'SB') return '前面有 1 人 Limp（跟 1BB），其他人都 Fold，轮到你在 SB（补 0.5BB 就能看 Flop）。';

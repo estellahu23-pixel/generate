@@ -8,7 +8,7 @@ import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, SPO
 export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
 
 const KIND_GROUPS: { label: string; kinds: [SpotKind, string][] }[] = [
-  { label: '6 人桌', kinds: [['rfi', 'Open 开池'], ['vsOpen', '面对 Open'], ['vs3bet', '面对 3Bet']] },
+  { label: '6 人桌', kinds: [['rfi', 'Open 开池'], ['vsOpen', '面对 Open'], ['vs3bet', '面对 3Bet'], ['bvb', '盲注对抗']] },
   { label: '线下现金局', kinds: [['rfi9', '9 人桌 Open'], ['iso', '面对 Limp']] },
 ];
 
@@ -201,9 +201,10 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
               <li>右上半区是同花（s），左下半区是不同花（o），对角线是对子。</li>
               <li>深蓝 = {spot.raiseLabel}，浅蓝 = {spot.callLabel}，灰色 = Fold。一格里有两种颜色，就是<b>混合策略</b>：同一手牌按比例有时这样打、有时那样打。</li>
               <li>刚开始学，可以把混合的手牌简化成占比更大的那个动作，损失很小。</li>
+              {spot.kind === 'bvb' && <li>盲注对抗只剩 SB 和 BB 两个人，所以 6 人桌和 9 人桌、线上和线下都用同一张表。</li>}
               {LIVE_KINDS.includes(spot.kind)
                 ? <li>线下表按 100BB、对手偏松偏被动来调整，不是 Solver 解；目的是在线下牌桌上好用、好记。</li>
-                : <li>这些是 6 人桌、100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>}
+                : <li>这些是{spot.kind === 'bvb' ? '' : ' 6 人桌、'}100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>}
             </ul>
           </section>
           {LIVE_KINDS.includes(spot.kind) && (

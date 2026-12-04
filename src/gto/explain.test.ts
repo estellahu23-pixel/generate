@@ -15,10 +15,10 @@ describe('why lines', () => {
     expect(first).not.toContain('低一档');
   });
 
-  it('every spot and hand gets 3-4 non-empty lines (2 for the BB facing limps, which never folds)', () => {
+  it('every spot and hand gets 3-4 non-empty lines (2 in the BB facing a limp, which never folds)', () => {
     for (const s of SPOTS) for (const h of ALL_HANDS) {
       const l = whyLines(s, h);
-      expect(l.length).toBeGreaterThanOrEqual(s.id === 'iso-BB' ? 2 : 3);
+      expect(l.length).toBeGreaterThanOrEqual(s.id === 'iso-BB' || s.id === 'bvb-BB' ? 2 : 3);
       expect(l.length).toBeLessThanOrEqual(4);
       expect(l.every((x) => x.length > 10 && !x.includes('undefined'))).toBe(true);
     }

@@ -20,8 +20,8 @@ export const POSITIONS: Position[] = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 /** Full-ring (9-handed) positions, first to act first. */
 export const POSITIONS_9: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
-/** rfi9: full-ring opens; iso: facing one limper (live cash games). */
-export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso';
+/** rfi9: full-ring opens; iso: facing one limper (live cash games); bvb: blind vs blind with SB limps. */
+export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso' | 'bvb';
 export const LIVE_KINDS: SpotKind[] = ['rfi9', 'iso'];
 
 export interface Freq { raise: number; call: number; fold: number }
@@ -126,7 +126,11 @@ export function spotTotals(spot: Spot): Freq {
 
 // ---------------- Data ----------------
 
-interface RawSpot { kind: SpotKind; hero: Position; villain?: Position; raise: string; call?: string; note?: string }
+interface RawSpot {
+  kind: SpotKind; hero: Position; villain?: Position; raise: string; call?: string; note?: string;
+  /** Everything that continues; the call (limp) share is whatever of it isn't raised. */
+  play?: string;
+}
 
 const RFI: RawSpot[] = [
   { kind: 'rfi', hero: 'UTG', raise: '44+, 33:0.5, 22:0.5, A2s+, K9s+, QTs+, Q9s:0.5, JTs, J9s:0.5, T9s, 98s:0.5, 87s:0.5, 76s:0.5, ATo+, KJo+, QJo:0.3' },
@@ -136,7 +140,7 @@ const RFI: RawSpot[] = [
   {
     kind: 'rfi', hero: 'SB',
     raise: '22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, 53s:0.5, A2o+, K9o+, K8o:0.5, QTo+, Q9o:0.5, J9o+, T9o:0.5',
-    note: 'Solver 在 SB 会混合 Limp；这里用简化的 Raise-or-Fold 打法，更容易学，也不会亏多少。',
+    note: 'Solver 在 SB 会混合 Limp；这里用简化的 Raise-or-Fold 打法，更容易学，也不会亏多少。想学 Limp 打法，看「盲注对抗」里的「SB Limp 打法」。',
   },
 ];
 
@@ -249,11 +253,41 @@ const ISO: RawSpot[] = [
     note: 'BB 面对 Limp 可以免费看 Flop，永远不要弃牌。没有位置，所以只用强牌加注，其余全部 Check。' },
 ];
 
+/*
+ * Blind vs blind, the way solvers play it: the SB limps a lot of hands instead of raise-or-fold.
+ * The SB raises its strongest hands plus some weak ones that play badly in a limped pot (polarised),
+ * and limps the middle. The BB never folds to a limp; it raises for value and with some
+ * of its worst hands as bluffs, and checks the rest.
+ */
+const BVB: RawSpot[] = [
+  { kind: 'bvb', hero: 'SB',
+    play: '22+, A2s+, K2s+, Q2s+, J2s+, T3s+, 94s+, 84s+, 73s+, 63s+, 52s+, 42s+, 32s, A2o+, K2o+, Q4o+, J6o+, T6o+, 96o+, 86o+, 75o+, 65o, 54o',
+    raise: 'TT+, 99, 88:0.7, 77:0.5, 66:0.3, ATs+, A9s:0.5, A5s, A4s, A3s:0.5, KTs+, K9s:0.3, QJs:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q4s:0.5, Q3s:0.5, Q2s:0.4, J5s:0.4, J4s:0.4, T5s:0.4, T4s:0.3, ATo+, A9o:0.3, KJo+, KTo:0.3, QJo:0.3, K5o:0.5, K4o:0.5, K3o:0.4, Q6o:0.4, Q5o:0.4, J7o:0.4, J6o:0.3, T7o:0.4, T6o:0.3, 96o:0.3',
+    note: '这是 Solver 常用的「SB 混合 Limp」打法：比 Raise-or-Fold 多赚一点，但要记的东西更多。刚开始学可以先用「Open 开池」里 SB 的 Raise-or-Fold 表。' },
+  { kind: 'bvb', hero: 'BB', villain: 'SB',
+    raise: 'TT+, 99:0.7, 88:0.5, 77:0.3, A8s+, A5s, A4s:0.6, KTs+, K9s:0.5, QTs+, JTs, T9s:0.5, A9o+, A8o:0.4, KJo+, KTo:0.5, QJo:0.5, K6s:0.3, Q6s:0.3, J7s:0.3, T7s:0.3, 96s:0.3, 85s:0.3, 74s:0.3, 63s:0.3, 52s:0.3, K7o:0.25, Q7o:0.25, J7o:0.25, T7o:0.25, 97o:0.25, 86o:0.25',
+    note: 'SB Limp 说明他大概率没有最强的牌（强牌多数会加注），但他还会用一些强牌 Limp 来设陷阱，被你加注后会再加注（Limp-Raise）。所以加注的牌要么够强，要么是一些本来就很难打的弱牌当诈唬。' },
+];
+
 const IP = (hero: Position, villain?: Position) =>
   villain ? POSITIONS.indexOf(hero) > POSITIONS.indexOf(villain) && hero !== 'SB' && hero !== 'BB' : false;
 
 function build(r: RawSpot): Spot {
   const base = { kind: r.kind, hero: r.hero, villain: r.villain, note: r.note, raise: parseRange(r.raise), call: parseRange(r.call ?? '') };
+  if (r.play) {
+    const play = parseRange(r.play);
+    for (const [h, w] of base.raise) if (w > (play.get(h) ?? 0) + 1e-9) throw new Error(`${r.kind}-${r.hero}: ${h} raises more than it plays`);
+    base.call = new Map([...play].map(([h, w]) => [h, +(w - (base.raise.get(h) ?? 0)).toFixed(4)] as [string, number]).filter(([, w]) => w > 0));
+  }
+  if (r.kind === 'bvb') {
+    if (r.hero === 'BB') {
+      base.call = new Map(ALL_HANDS.map((h) => [h, 1 - (base.raise.get(h) ?? 0)]));
+      return { ...base, id: 'bvb-BB', title: 'BB 面对 SB Limp', raiseLabel: 'Raise', callLabel: 'Check',
+        sizing: 'Raise 到 3.5–4BB（SB 只投了 1BB，所以比面对 Open 的 3Bet 小）；被 SB 再加注（Limp-Raise）时，只继续强牌' };
+    }
+    return { ...base, id: 'bvb-SB', title: 'SB 面对 BB（前面全部 Fold，可以 Limp）', raiseLabel: 'Raise', callLabel: 'Limp',
+      sizing: 'Raise 到 3BB；Limp 就是补 0.5BB。Limp 后被 BB 加注：强牌再加注，可玩的牌跟注，最弱的弃掉' };
+  }
   if (r.kind === 'rfi9') {
     return { ...base, id: `rfi9-${r.hero}`, title: `9 人桌 ${r.hero} Open（前面全部 Fold）`, raiseLabel: 'Raise', callLabel: 'Call',
       sizing: r.hero === 'SB' ? 'Raise 到 3–3.5BB' : 'Raise 到 3BB（线下常见尺寸；前面有人 Limp 时见「面对 Limp」）',
@@ -280,7 +314,7 @@ function build(r: RawSpot): Spot {
     sizing: '4Bet 到约 2.2 倍；被后位 3Bet（你有位置）时可以略宽地 Call，被盲注 3Bet 时同样适用' };
 }
 
-export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO].map(build);
+export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO, ...BVB].map(build);
 /** A chart range written back out in range syntax. */
 export function rangeText(m: Map<string, number>): string {
   return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
@@ -320,6 +354,9 @@ export function spotFor(c: PreflopCtx): SpotLookup {
 
   if (raises.length === 0) {
     const limps = pre.filter((a) => a.type === 'call').length;
+    if (limps === 1 && hero === 'BB' && positionName(pre.find((a) => a.type === 'call')!.seat, g.button, n) === 'SB') {
+      return { spot: SPOT_BY_ID.get('bvb-BB')!, caveat: deep };
+    }
     if (limps) {
       const near = AS_DEFENDER_6[hero] ? 'LJ' : hero;
       const spot = SPOT_BY_ID.get(`iso-${near}`);

@@ -83,7 +83,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
     <section className="panel drill-card">
       <div className="drill-meta">
         <span className="drill-tag">{tag}{spot.title}</span>
-        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : '6 人桌 · 100BB'}</span>
+        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : spot.kind === 'bvb' ? '盲注对抗 · 100BB' : '6 人桌 · 100BB'}</span>
       </div>
       <p className="drill-situation">{situation(spot)}</p>
       <div className="drill-hand">
