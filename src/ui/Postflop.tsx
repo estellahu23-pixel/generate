@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { emptyPStats, loadPStats, nextPQuestion, PQuestion, PStats, PType, PTYPES, recordP, savePStats } from '../postflop/drills';
-import { chapterFor } from '../learn/postflop-guide';
+import { guideLinkFor } from '../learn/preflop-guide';
 import { recordPost } from '../train/record';
 import BoardLab from './BoardLab';
 import { PostflopQuestionCard } from './questions';
@@ -60,7 +60,7 @@ function PostflopDrill({ onLearn }: { onLearn: (id: string) => void }) {
   const toggle = (t: PType) => setTypes((ts) => (ts.includes(t) ? (ts.length > 1 ? ts.filter((x) => x !== t) : ts) : [...ts, t]));
   const only = (t: PType) => setTypes([t]);
   const meta = PTYPES.find((t) => t.type === q.type)!;
-  const ch = chapterFor(q.type);
+  const ch = guideLinkFor(q.type);
   const reset = () => {
     if (!confirm('清空翻后训练的记录？')) return;
     const e = emptyPStats(); savePStats(e); setStats(e); setSession({ n: 0, ok: 0, streak: 0 });

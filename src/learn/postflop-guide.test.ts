@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PTYPES } from '../postflop/drills';
-import { chapterFor, GUIDE } from './postflop-guide';
+import { GUIDE } from './postflop-guide';
 
 describe('postflop guide', () => {
   it('has a chapter for every postflop question type', () => {
-    for (const t of PTYPES) expect(chapterFor(t.type), t.type).toBeTruthy();
+    for (const t of PTYPES) expect(guideLinkFor(t.type), t.type).toBeTruthy();
   });
   it('uses unique chapter ids and block headings', () => {
     expect(new Set(GUIDE.map((c) => c.id)).size).toBe(GUIDE.length);
@@ -12,7 +12,7 @@ describe('postflop guide', () => {
   });
 });
 
-import { PRE_GUIDE, preChapterFor } from './preflop-guide';
+import { guideLinkFor, PRE_GUIDE, preChapterFor } from './preflop-guide';
 import { SPOT_BY_ID, SPOTS } from '../gto/ranges';
 
 describe('preflop guide', () => {

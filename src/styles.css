@@ -389,6 +389,14 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 .pos-seat.g-late circle, .pos-legend .g-late { fill: var(--accent); background: var(--accent); }
 .pos-seat.g-late text { fill: var(--accent-fg); }
 .pos-seat.g-blind circle, .pos-legend .g-blind { fill: var(--surface-2); background: var(--surface-2); }
+.pos-seat.g-plain circle { fill: var(--surface); }
+.pos-seat.you circle { stroke: var(--fg); stroke-width: 3; }
+.pos-seat.g-plain.you circle { fill: var(--accent-soft); }
+.pos-seat.g-plain.you text { fill: var(--accent); font-weight: 700; }
+.pos-seat.out { opacity: 0.35; }
+.pos-seat text.pos-you { font-size: 12px; font-weight: 700; fill: var(--fg); }
+.pos-legend .g-out { background: var(--surface); opacity: 0.35; }
+.drill-card .pos-diagram { margin: 0 0 var(--s4); }
 .pos-legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--fs-xs); color: var(--muted); margin-top: var(--s2); }
 .pos-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .pos-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border-strong); }

@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { SeatTable } from './SeatTable';
 import { Card } from '../engine/cards';
 import { Answer, grade, Question, situation, Verdict } from '../gto/drill';
 import { whyLines } from '../gto/explain';
@@ -186,6 +187,7 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
       </div>
       <p className="drill-situation">{q.prompt}</p>
 
+      {q.seats && <SeatTable n={q.seats.n} names={q.seats.names} you={q.seats.you} active={q.seats.active} />}
       {(q.hero || q.board) && (
         <div className="pf-table">
           {q.hero && <CardRow label="你" cards={q.hero} best={picked !== null ? sd?.[0].best : undefined} />}

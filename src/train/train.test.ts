@@ -96,7 +96,7 @@ describe('learning path', () => {
     const p = evaluatePath({ ...empty, log, visited: new Set(['rules', 'guide:g-basics', 'guide:g-read']) });
     expect(p.stages[0].done).toBe(true);
     expect(p.current).toBe(1);
-    expect(focusKeys(p)).toEqual(['range:rfi']);
+    expect(focusKeys(p)).toEqual(['post:position']);
   });
 
   it('volume without accuracy is not enough', () => {

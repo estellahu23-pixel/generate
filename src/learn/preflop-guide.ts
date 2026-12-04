@@ -1,5 +1,6 @@
 import type { SpotKind } from '../gto/ranges';
-import type { GuideBlock } from './postflop-guide';
+import type { PType } from '../postflop/drills';
+import { chapterFor, GuideBlock } from './postflop-guide';
 
 /*
  * Preflop basics, in the order the GTO 范围 charts build on each other.
@@ -12,6 +13,8 @@ export interface PreChapter {
   lead: string;
   /** Chart kinds to practise after the chapter. */
   kinds: SpotKind[];
+  /** Postflop-drill question types to practise after the chapter. */
+  ptypes?: PType[];
   /** A chart to open from the chapter. */
   chart?: string;
   blocks: GuideBlock[];
@@ -67,12 +70,14 @@ export const PRE_GUIDE: PreChapter[] = [
     title: '位置：为什么最后行动最好',
     lead: '位置是德州扑克里最重要、也最容易被新手忽略的概念。同样两张牌，换一个位置，可能从赚钱变成亏钱。',
     kinds: [],
+    ptypes: ['position'],
     blocks: [
       {
         h: '庄位按钮每手都会转',
         p: [
           '桌上有一个写着 D 的圆牌，叫庄位按钮（Dealer Button）。拿着它的人就坐在 BTN（庄位）。',
-          '每打完一手，按钮顺时针往左移一个人。所以你的位置每手都在变：这手你在 BTN，下一手就在 SB，再下一手在 BB。位置是按「离按钮多远」来算的，不是固定的座位号。',
+          '每打完一手，按钮顺时针往左移一个人。你的座位不动，按钮在动，所以你的位置每手都在变，而且是往反方向走：这手你在 BB，下一手是 SB，再下一手按钮到了你手里，你就是 BTN，之后是 CO、HJ、UTG，再回到 BB。',
+          '位置是按「离按钮多远」来算的，不是固定的座位号。',
         ],
         diagram: 'seats6',
       },
@@ -348,3 +353,8 @@ export const PRE_GUIDE: PreChapter[] = [
 
 /** Chapter that explains a chart kind. */
 export const preChapterFor = (k: SpotKind) => PRE_GUIDE.find((c) => c.id !== 'p-tight' && c.kinds.includes(k));
+
+/** The guide chapter (preflop or postflop) that explains a postflop-drill question type. */
+export function guideLinkFor(t: PType): { id: string; title: string } | undefined {
+  return chapterFor(t) ?? PRE_GUIDE.find((c) => c.ptypes?.includes(t));
+}

@@ -7,6 +7,7 @@ import { focusDrillKinds } from './Drill';
 import type { RangeFocus } from './Ranges';
 import { PTYPES } from '../postflop/drills';
 import { CardView } from './common';
+import { SeatTable } from './SeatTable';
 import { focusPostflop } from './Postflop';
 import { loadVisited, markVisited } from './Today';
 
@@ -144,7 +145,7 @@ export default function Rules({ at, onPractice, onOpenRange }: {
 
           <div className="guide-main">
             {current === 'g-words' ? <Glossary /> : view.sec === 'pre'
-              ? (() => { const i = PRE_GUIDE.findIndex((c) => c.id === current); return <PreflopChapter c={PRE_GUIDE[i]} no={i + 1} onOpenRange={onOpenRange} />; })()
+              ? (() => { const i = PRE_GUIDE.findIndex((c) => c.id === current); return <PreflopChapter c={PRE_GUIDE[i]} no={i + 1} onOpenRange={onOpenRange} onPractice={onPractice} />; })()
               : (() => { const i = GUIDE.findIndex((c) => c.id === current); return <Chapter c={GUIDE[i]} no={i + 1} onPractice={onPractice} />; })()}
             <div className="guide-pager">
               {prev ? <button onClick={() => open(prev.id)}><span className="muted">上一章</span>{prev.title}</button> : <span />}
@@ -249,17 +250,22 @@ const KIND_NAMES: Record<string, string> = {
   rfi9: '9 人桌 Open', iso: '面对 Limp', push: '全下或弃牌', callpush: '面对全下',
 };
 
-function PreflopChapter({ c, no, onOpenRange }: { c: PreChapter; no: number; onOpenRange: (f: RangeFocus) => void }) {
+function PreflopChapter({ c, no, onOpenRange, onPractice }: {
+  c: PreChapter; no: number; onOpenRange: (f: RangeFocus) => void; onPractice: () => void;
+}) {
   const go = (kinds: PreChapter['kinds']) => {
     focusDrillKinds(kinds);
     onOpenRange({ spotId: SPOTS.find((s) => s.kind === kinds[0])!.id, practice: true });
   };
   return (
     <ChapterBody id={c.id} no={no} title={c.title} lead={c.lead} blocks={c.blocks}>
-      {(c.kinds.length > 0 || c.chart) && (
+      {(c.kinds.length > 0 || c.chart || c.ptypes) && (
         <div className="guide-practice">
           <span className="picker-label">练这一章</span>
           <div className="chips">
+            {c.ptypes?.map((t) => (
+              <button key={t} className="chip" onClick={() => { focusPostflop([t]); onPractice(); }}>{PTYPES.find((x) => x.type === t)?.name}练习</button>
+            ))}
             {c.kinds.map((k) => <button key={k} className="chip" onClick={() => go([k])}>{KIND_NAMES[k]}</button>)}
             {c.kinds.length > 1 && <button className="link" onClick={() => go(c.kinds)}>全部一起练</button>}
             {c.chart && SPOT_BY_ID.has(c.chart) && (
@@ -323,12 +329,6 @@ function Block({ b }: { b: GuideBlock }) {
   );
 }
 
-const SEATS6 = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'];
-const SEATS9 = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO'];
-const GROUP: Record<string, string> = {
-  SB: 'blind', BB: 'blind', CO: 'late', BTN: 'late', UTG: 'early', 'UTG+1': 'early', 'UTG+2': 'early', HJ: 'mid', LJ: 'mid',
-};
-
 function Diagram({ kind }: { kind: 'seats6' | 'seats9' | 'order6' }) {
   if (kind === 'order6') {
     const rows: [string, string[]][] = [['翻前', ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']], ['翻后', ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN']]];
@@ -345,37 +345,5 @@ function Diagram({ kind }: { kind: 'seats6' | 'seats9' | 'order6' }) {
       </div>
     );
   }
-  const seats = kind === 'seats6' ? SEATS6 : SEATS9;
-  const W = 380, H = 230, cx = W / 2, cy = H / 2, r = kind === 'seats6' ? 23 : 21;
-  const at = (i: number, kx: number, ky: number) => {
-    // BTN at the bottom; increasing angle runs clockwise on screen.
-    const t = ((90 + (i * 360) / seats.length) * Math.PI) / 180;
-    return [cx + kx * Math.cos(t), cy + ky * Math.sin(t)];
-  };
-  const [dx, dy] = at(0, 112, 54);
-  return (
-    <figure className="pos-diagram">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${seats.length} 人桌座位：从庄位顺时针是 ${seats.join('、')}`}>
-        <ellipse className="pos-felt" cx={cx} cy={cy} rx={128} ry={66} />
-        <text className="pos-arrow" x={cx} y={cy - 4} textAnchor="middle">顺时针行动 ↻</text>
-        <text className="pos-arrow sub" x={cx} y={cy + 14} textAnchor="middle">按钮每手往左移一位</text>
-        <g className="pos-dealer"><circle cx={dx} cy={dy} r={10} /><text x={dx} y={dy + 4} textAnchor="middle">D</text></g>
-        {seats.map((x, i) => {
-          const [sx, sy] = at(i, 160, 90);
-          return (
-            <g key={x} className={`pos-seat g-${GROUP[x]}`}>
-              <circle cx={sx} cy={sy} r={r} />
-              <text x={sx} y={sy + 4} textAnchor="middle">{x}</text>
-            </g>
-          );
-        })}
-      </svg>
-      <figcaption className="pos-legend">
-        <span><i className="g-early" />前位</span>
-        {kind === 'seats9' && <span><i className="g-mid" />中位</span>}
-        <span><i className="g-late" />后位</span>
-        <span><i className="g-blind" />盲注</span>
-      </figcaption>
-    </figure>
-  );
+  return <SeatTable n={kind === 'seats6' ? 6 : 9} />;
 }

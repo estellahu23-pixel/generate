@@ -37,10 +37,18 @@ export const STAGES: Stage[] = [
     ],
   },
   {
+    id: 'position', title: '位置：谁先说话、谁有位置',
+    why: '位置决定了几乎所有打法：翻前越靠后开得越宽，翻后最后说话的人能先看到对手怎么做。先把座位名字、行动顺序和「有位置」弄熟，后面的范围表和翻后练习才看得懂。',
+    reqs: [
+      READ('位置', 'p-position'),
+      { kind: 'acc', label: '位置练习', keys: [P('position')], n: 40, acc: 0.9 },
+    ],
+  },
+  {
     id: 'open', title: '翻前：开池范围',
     why: '前面没人入池时 Open 什么牌，是最常出现、也最容易提升的决定。',
     reqs: [
-      READ('起手牌和范围表、位置、Open 开池', 'p-basics', 'p-position', 'p-open'),
+      READ('起手牌和范围表、Open 开池', 'p-basics', 'p-open'),
       { kind: 'acc', label: '范围练习：Open 开池', keys: [R('rfi')], n: 50, acc: 0.85 },
       { kind: 'hands', label: '在牌桌打 50 手', n: 50 },
     ],

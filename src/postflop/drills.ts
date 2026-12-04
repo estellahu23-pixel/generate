@@ -1,3 +1,5 @@
+import { positionQuestion } from '../position/quiz';
+import type { TableSize } from '../position/seats';
 import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
 import { equityQuestion, exploitQuestion } from './exploit';
@@ -11,9 +13,10 @@ import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit' | 'turncard' | 'barrel' | 'vsbarrel';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize' | 'equity' | 'cbet' | 'vscbet' | 'exploit' | 'turncard' | 'barrel' | 'vsbarrel' | 'position';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
+  { type: 'position', name: '位置', group: '基础', desc: '谁先说话、谁有位置、下一手坐哪' },
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
   { type: 'nuts', name: '找 Nuts', group: '读牌', desc: '这个牌面上可能的最大牌型' },
   { type: 'outs', name: '数 Outs', group: '读牌', desc: '下一张牌有几张能让你反超' },
@@ -38,6 +41,8 @@ export interface Shown { who: string; hole: Card[]; best: Card[]; name: string }
 
 export interface PQuestion {
   type: PType;
+  /** A table diagram to show (position questions). */
+  seats?: { n: TableSize; names: boolean; you?: string; active?: string[] };
   prompt: string;
   hero?: Card[];
   villain?: Card[];
@@ -420,7 +425,7 @@ function riverSize(rng: Rng): PQuestion {
   };
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion, turncard: turnCardQuestion, barrel: barrelQuestion, vsbarrel: vsBarrelQuestion };
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize, equity: equityQuestion, cbet: cbetQuestion, vscbet: vsCbetQuestion, exploit: exploitQuestion, turncard: turnCardQuestion, barrel: barrelQuestion, vsbarrel: vsBarrelQuestion, position: positionQuestion };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);
