@@ -651,6 +651,54 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 }
 
 @keyframes card-fade { from { opacity: 0; } to { opacity: 1; } }
+/* ---------- Coach ---------- */
+.coach-panel h3 { margin-bottom: var(--s2); }
+.coach-sum { font-size: var(--fs-sm); margin-bottom: var(--s2); }
+.coach-list { list-style: none; margin: 0; padding: 0; }
+.coach-item { display: grid; grid-template-columns: 24px 1fr; gap: var(--s2); padding: var(--s2) 0; border-top: 1px solid var(--border); }
+.coach-list .coach-item:first-child { border-top: none; }
+.coach-item.active { background: var(--accent-soft); border-radius: var(--r-sm); margin: 0 calc(-1 * var(--s2)); padding: var(--s2); }
+.coach-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--accent-fg); background: var(--success); margin-top: 1px; }
+.coach-mark.ok { background: var(--muted); }
+.coach-mark.mistake { background: var(--error); }
+.coach-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); font-size: var(--fs-sm); }
+.coach-street { font-size: var(--fs-xs); color: var(--muted); letter-spacing: 0.04em; }
+.coach-jump { color: var(--fg); text-align: left; white-space: normal; }
+.coach-detail { font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
+.coach-leak { font-size: var(--fs-xs); color: var(--error); font-weight: 600; margin-top: 2px; }
+.coach-links { display: flex; gap: var(--s4); margin-top: 2px; }
+.flags { white-space: nowrap; }
+.mistake-flag { font-size: var(--fs-xs); font-weight: 600; color: var(--error); margin-right: var(--s2); }
+.coach-report { display: grid; gap: var(--s4); }
+.coach-report .stats { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.coach-progress { font-size: var(--fs-sm); }
+.leak-list { list-style: none; margin: 0; padding: 0; counter-reset: leak; }
+.leak { counter-increment: leak; position: relative; padding: var(--s3) 0 var(--s4) 40px; border-top: 1px solid var(--border); }
+.leak:first-child { border-top: none; padding-top: 0; }
+.leak::before { content: counter(leak); position: absolute; left: 0; top: var(--s3); font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; color: var(--error); line-height: 1; }
+.leak:first-child::before { top: 0; }
+.leak-head { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; font-size: var(--fs-lg); }
+.leak-count { font-family: var(--font-display); font-size: var(--fs-md); color: var(--error); white-space: nowrap; }
+.leak-advice { margin: var(--s1) 0 var(--s2); font-size: var(--fs-sm); color: var(--muted); line-height: 1.7; max-width: 70ch; }
+.leak-examples { display: flex; flex-wrap: wrap; gap: var(--s1); margin-bottom: var(--s3); }
+.leak-examples .chip { font-weight: 500; letter-spacing: 0; }
+.rate-intro { font-size: var(--fs-sm); margin: 0 0 var(--s3); }
+.rate-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4) var(--s5); }
+.rate-title { font-weight: 600; }
+.rate-hint { font-size: var(--fs-xs); margin-bottom: var(--s2); }
+.rate-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rate-table th { text-align: right; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--border); }
+.rate-table td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.rate-table th:first-child, .rate-table td:first-child { text-align: left; }
+.coach-foot { font-size: var(--fs-xs); line-height: 1.7; max-width: 80ch; }
+@media (max-width: 640px) {
+  .coach-report .stats { grid-template-columns: 1fr 1fr; }
+  .coach-report .stats .stat:last-child { grid-column: 1 / -1; }
+  .leak { padding-left: 28px; }
+  .leak-head { font-size: var(--fs-md); }
+  .history-head { flex-wrap: wrap; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Keep a gentle fade so new cards are still noticeable; drop all movement. */
   .card, .drill-result { animation-name: card-fade; }

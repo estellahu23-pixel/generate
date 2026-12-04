@@ -1,24 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BOT_PROFILES, BotStyle } from '../ai/bot';
+import { analyze, ctxFromRecord, Decision } from '../coach/coach';
 import { STREET_NAMES } from '../engine/game';
 import {
   BACKUP_EVERY, buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, lastExport, loadHands, updateNote,
 } from '../storage';
+import { CoachReport, CoachSummary, DecisionList, postflopFor } from './Coach';
 import type { EquityPreset } from './Equity';
+import type { RangeFocus } from './Ranges';
 import ManualEntry from './ManualEntry';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
-export default function History({ version, onChange, onOpenEquity }: { version: number; onChange: () => void; onOpenEquity: (p: EquityPreset) => void }) {
+export default function History({ version, onChange, onOpenEquity, onOpenRange }: {
+  version: number; onChange: () => void; onOpenEquity: (p: EquityPreset) => void; onOpenRange: (f: RangeFocus) => void;
+}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hands = useMemo(() => loadHands(), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'showdown' | 'noted'>('all');
+  const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'showdown' | 'noted' | 'mistakes'>('all');
+  const [view, setView] = useState<'list' | 'coach'>('list');
   const [source, setSource] = useState<'all' | 'sim' | 'manual'>('all');
   const [entering, setEntering] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [openId, entering]);
   const fileRef = useRef<HTMLInputElement>(null);
   const pool = useMemo(() => (source === 'all' ? hands : hands.filter((h) => (h.source ?? 'sim') === source)), [hands, source]);
   const stats = useMemo(() => heroStats(pool), [pool]);
+  // Preflop mistakes per hand: cheap (chart lookups only), so computed for the whole list.
+  const preMistakes = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const h of pool) m.set(h.id, analyze(ctxFromRecord(h), false).filter((d) => d.verdict === 'mistake').length);
+    return m;
+  }, [pool]);
   const open = hands.find((h) => h.id === openId);
 
   const shown = pool
@@ -28,6 +40,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
       if (filter === 'lost') return n < 0;
       if (filter === 'showdown') return h.showdown && !h.actions.some((a) => a.seat === h.heroSeat && a.type === 'fold');
       if (filter === 'noted') return !!h.note;
+      if (filter === 'mistakes') return (preMistakes.get(h.id) ?? 0) > 0;
       return true;
     })
     .slice()
@@ -59,7 +72,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
     return <ManualEntry onCancel={() => setEntering(false)} onSaved={(id) => { setEntering(false); onChange(); setOpenId(id); }} />;
   }
   if (open) {
-    return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} onOpenEquity={onOpenEquity} />;
+    return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} onOpenEquity={onOpenEquity} onOpenRange={onOpenRange} />;
   }
 
   const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
@@ -82,8 +95,14 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
             <button key={k} role="tab" aria-selected={source === k} className={source === k ? 'active' : ''} onClick={() => setSource(k)}>{name}</button>
           ))}
         </div>
+        <div className="seg-group" role="tablist" aria-label="视图">
+          {([['list', '手牌列表'], ['coach', '教练报告']] as const).map(([k, name]) => (
+            <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'active' : ''} onClick={() => setView(k)}>{name}</button>
+          ))}
+        </div>
         <button className="primary" onClick={() => setEntering(true)}>+ 录入实战手牌</button>
       </div>
+      {view === 'coach' ? <CoachReport hands={pool} onOpenHand={setOpenId} onOpenRange={onOpenRange} /> : <>
       <div className="stats">
         <Stat label="总手数" value={String(stats.hands)} />
         <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />
@@ -117,6 +136,7 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
           <option value="lost">输的</option>
           <option value="showdown">我 Showdown 的</option>
           <option value="noted">有备注的</option>
+          <option value="mistakes">翻前有错误的</option>
         </select>
         <button onClick={doExport} disabled={!hands.length}>导出</button>
         <button onClick={() => fileRef.current?.click()}>导入</button>
@@ -150,13 +170,17 @@ export default function History({ version, onChange, onOpenEquity }: { version: 
                   <td><div className="cards-cell">{hero.hole.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td><div className="cards-cell">{h.board.map((c) => <CardView key={c} card={c} small />)}</div></td>
                   <td className={n > 0 ? 'pos' : n < 0 ? 'neg' : 'muted'}>{fmtSigned(n, h.bb)}</td>
-                  <td>{h.note ? <span className="note-flag">备注</span> : ''}</td>
+                  <td className="flags">
+                    {(preMistakes.get(h.id) ?? 0) > 0 && <span className="mistake-flag" title="翻前有不符合范围表的决定">翻前 ✗{preMistakes.get(h.id)! > 1 ? preMistakes.get(h.id) : ''}</span>}
+                    {h.note ? <span className="note-flag">备注</span> : ''}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       )}
+      </>}
     </div>
   );
 }
@@ -171,9 +195,17 @@ function Stat({ label, value, tone, hint }: { label: string; value: string; tone
   );
 }
 
-function Replay({ hand, onBack, onChange, onOpenEquity }: { hand: HandRecord; onBack: () => void; onChange: () => void; onOpenEquity: (p: EquityPreset) => void }) {
+function Replay({ hand, onBack, onChange, onOpenEquity, onOpenRange }: {
+  hand: HandRecord; onBack: () => void; onChange: () => void; onOpenEquity: (p: EquityPreset) => void; onOpenRange: (f: RangeFocus) => void;
+}) {
   const steps = useMemo(() => buildReplay(hand), [hand]);
   const [i, setI] = useState(0);
+  const decisions: Decision[] = useMemo(
+    () => [...analyze(ctxFromRecord(hand), false), ...postflopFor(hand)].sort((a, b) => a.index - b.index),
+    [hand],
+  );
+  const stepOf = (d: Decision) => steps.findIndex((s) => s.action === hand.actions[d.index]);
+  const activeDecision = decisions.find((d) => stepOf(d) === i)?.index;
   const [note, setNote] = useState(hand.note ?? '');
   const step = steps[i];
   const isEnd = step.street === 'result';
@@ -254,6 +286,11 @@ function Replay({ hand, onBack, onChange, onOpenEquity }: { hand: HandRecord; on
         <button className="primary" onClick={() => setI(i + 1)} disabled={i === steps.length - 1}>下一步 ▶</button>
         <button onClick={() => setI(steps.length - 1)} disabled={i === steps.length - 1} aria-label="跳到结算">⏭</button>
         <button className="replay-equity" onClick={() => onOpenEquity(equityAt())} disabled={step.folded[hand.heroSeat]}>算这一刻的胜率</button>
+      </div>
+      <div className="panel coach-panel">
+        <h3>教练点评</h3>
+        <CoachSummary decisions={decisions} />
+        <DecisionList decisions={decisions} onOpenRange={onOpenRange} onPick={(d) => setI(Math.max(0, stepOf(d)))} active={activeDecision} />
       </div>
       <div className="panel">
         <h3>备注 / 复盘</h3>

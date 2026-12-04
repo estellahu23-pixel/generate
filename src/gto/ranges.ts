@@ -1,5 +1,5 @@
 import { RANKS } from '../engine/cards';
-import { GameState, positionName } from '../engine/game';
+import { GameState, LoggedAction, positionName } from '../engine/game';
 
 /*
  * Simplified 6-max, 100bb cash-game preflop charts.
@@ -221,6 +221,11 @@ function build(r: RawSpot): Spot {
 }
 
 export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET].map(build);
+/** A chart range written back out in range syntax. */
+export function rangeText(m: Map<string, number>): string {
+  return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
+}
+
 export const SPOT_BY_ID = new Map(SPOTS.map((s) => [s.id, s]));
 
 // ---------------- Live game lookup ----------------
@@ -229,12 +234,21 @@ export type SpotLookup = { spot: Spot; caveat?: string } | { spot: null; reason:
 
 /** Which chart applies to the hero (seat 0) right now, preflop. */
 export function spotForGame(g: GameState, heroSeat = 0): SpotLookup {
-  const n = g.players.length;
+  return spotFor({ n: g.players.length, button: g.button, heroSeat, bb: g.bb, stackStart: g.players[heroSeat].stackStart, actions: g.actions });
+}
+
+/** The context a preflop decision is made in: everything before the decision. */
+export interface PreflopCtx { n: number; button: number; heroSeat: number; bb: number; stackStart: number; actions: LoggedAction[] }
+
+/** Which chart applies to the hero, given the actions taken so far this hand. */
+export function spotFor(c: PreflopCtx): SpotLookup {
+  const { n, heroSeat } = c;
+  const g = { button: c.button, bb: c.bb };
   if (n !== 6) return { spot: null, reason: '范围表只适用于 6 人桌。' };
   const hero = positionName(heroSeat, g.button, n) as Position;
-  const pre = g.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
+  const pre = c.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
   const raises = pre.filter((a) => a.type === 'raise' || a.type === 'bet');
-  const stackBB = g.players[heroSeat].stackStart / g.bb;
+  const stackBB = c.stackStart / g.bb;
   const deep = Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
   const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' ') || undefined;
 

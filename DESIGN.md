@@ -81,6 +81,12 @@ Swiss-leaning minimalism on a cool, near-white field. Colour is reserved for the
 - **Prompts:** a "需要你操作" step (fill the board, pick the winner) uses the warning-soft surface. The action buttons use the same ranked trio as the play table.
 - **Mobile:** the table preview is hidden, and the action log carries the same information.
 
+### Coach
+- **Verdict marks:** a 22px round mark (✓ good on success, ~ ok on muted, ! mistake on error). It never relies on colour alone: each mark has a symbol and an aria label.
+- **Decision rows:** the street label, what you did, then the reason in muted text. The leak name is in error colour, followed by two text links (范围表 / 专练). In the replay the active step's row gets an accent-soft wash, and clicking a title jumps to that step.
+- **Report:** the leaks are a numbered list. The numerals are Fraunces in error colour, and the count sits right-aligned. Each leak has advice capped at 70ch, example hands as chips, and one filled "专练" button (the only primary action per leak). The rate tables are right-aligned with tabular numerals, and a gap of 10 points or more (with n ≥ 5) turns red.
+- **Table:** the "刚才这一步" panel sits above the hints during a hand; at the end of the hand it is replaced by the full-hand review.
+
 ## Motion
 - Timing: 120ms / 200ms, ease-out.
 - New cards fade and lift in. Nothing bounces, pulses or animates layout properties.
@@ -122,6 +128,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added coach mode (live feedback at the table, a review section in the replay, and the leak report under hand history).
 - 2026-12-04: added manual hand entry. The table layout now supports 2–9 seats with the hero rotated to the bottom.
 - 2026-12-04: added the equity calculator, and the mobile nav now scrolls sideways instead of wrapping.
 - 2026-12-04: added the range drill (question card, verdict states and the compact chart).

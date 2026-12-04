@@ -5,8 +5,10 @@ import { equityVsRandom, preflopPercentile } from '../engine/equity';
 import {
   applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES,
 } from '../engine/game';
+import { ctxFromGame, Decision, gradePostflop, gradePreflop } from '../coach/coach';
 import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
+import { CoachSummary, DecisionItem, DecisionList } from './Coach';
 import { describeFreq, FreqBar, RangeFocus } from './Ranges';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
@@ -31,9 +33,9 @@ function loadTable(): SavedTable | null {
 }
 
 const SETTINGS_KEY = 'poker.settings.v1';
-interface Settings { lineup: string; hints: boolean; autoNext: boolean; fast: boolean }
+interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean }
 const loadSettings = (): Settings => ({
-  lineup: 'mixed', hints: true, autoNext: false, fast: false,
+  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false,
   ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 });
 
@@ -126,6 +128,25 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
 
   const legal = game && game.toAct === 0 ? legalActions(game) : null;
 
+  // Coach: grade each hero decision once (postflop grading runs a simulation, so results are cached per action).
+  const graded = useRef<{ hand: number; byIndex: Map<number, Decision | null> }>({ hand: -1, byIndex: new Map() });
+  const heroActs = game ? game.actions.filter((a) => a.seat === 0 && a.type !== 'post').length : 0;
+  const decisions: Decision[] = useMemo(() => {
+    if (!game || !settings.coach) return [];
+    if (graded.current.hand !== game.handNo) graded.current = { hand: game.handNo, byIndex: new Map() };
+    const ctx = ctxFromGame(game);
+    const out: Decision[] = [];
+    ctx.actions.forEach((a, i) => {
+      if (a.seat !== 0 || a.type === 'post') return;
+      if (!graded.current.byIndex.has(i)) graded.current.byIndex.set(i, a.street === 'preflop' ? gradePreflop(ctx, i) : gradePostflop(ctx, i));
+      const d = graded.current.byIndex.get(i);
+      if (d) out.push(d);
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.handNo, heroActs, settings.coach, !!game?.result]);
+  const lastDecision = decisions[decisions.length - 1];
+
   // ---- Seats ----
   const seats: SeatView[] = (game ? game.players : stacks.map((s, i) => ({ seat: i, name: NAMES[i], stack: s }))).map((p, i) => {
     const gp = game?.players[i];
@@ -172,7 +193,8 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
               {Object.entries(LINEUPS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </label>
-          <label><input type="checkbox" checked={settings.hints} onChange={(e) => set({ hints: e.target.checked })} /> 显示提示</label>
+          <label title="行动前显示 GTO 范围和胜率"><input type="checkbox" checked={settings.hints} onChange={(e) => set({ hints: e.target.checked })} /> 显示提示</label>
+          <label title="每次行动后点评，这手结束后总结"><input type="checkbox" checked={settings.coach} onChange={(e) => set({ coach: e.target.checked })} /> 教练点评</label>
           <label><input type="checkbox" checked={settings.autoNext} onChange={(e) => set({ autoNext: e.target.checked })} /> 自动下一手</label>
           <label><input type="checkbox" checked={settings.fast} onChange={(e) => set({ fast: e.target.checked })} /> 快速</label>
           {betweenHands && stacks[0] < START && stacks[0] >= BB && (
@@ -206,6 +228,19 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
       </div>
 
       <aside className="play-side">
+        {settings.coach && game?.result && (
+          <div className="panel coach-panel">
+            <h3>这手牌点评</h3>
+            <CoachSummary decisions={decisions} />
+            <DecisionList decisions={decisions} onOpenRange={onOpenRange} />
+          </div>
+        )}
+        {settings.coach && game && !game.result && lastDecision && (
+          <div className="panel coach-panel">
+            <h3>刚才这一步</h3>
+            <ul className="coach-list"><DecisionItem d={lastDecision} onOpenRange={onOpenRange} /></ul>
+          </div>
+        )}
         {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} />}
         <HandLog game={game} />
       </aside>

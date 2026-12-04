@@ -47,7 +47,7 @@ export default function App() {
       <main>
         {/* Keep the table mounted so a hand in progress survives switching tabs. */}
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
-        {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} />}
+        {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
         {tab === 'ranges' && <Ranges focus={focus} />}
         {tab === 'equity' && <Equity preset={equityPreset} />}
         {tab === 'rules' && <Rules />}

@@ -4,7 +4,7 @@ import { Card } from '../engine/cards';
 import { CardPicker, CardSlot } from './cardpick';
 import { STARTING_HANDS } from '../engine/equity';
 import { CATEGORY_NAMES } from '../engine/evaluator';
-import { SPOTS } from '../gto/ranges';
+import { rangeText, SPOTS } from '../gto/ranges';
 
 export interface EquityPlayer { mode: 'cards' | 'range'; cards: (Card | null)[]; text: string }
 export interface EquityPreset { players: EquityPlayer[]; board: (Card | null)[]; note?: string }
@@ -16,9 +16,6 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const fmtInt = (n: number) => n.toLocaleString('en-US');
 const STREET_SLOTS = ['Flop', 'Flop', 'Flop', 'Turn', 'River'];
 
-function rangeText(m: Map<string, number>): string {
-  return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
-}
 function topPercent(p: number): string {
   return STARTING_HANDS.filter((h) => h.rankPct <= p + 1e-9).map((h) => h.label).join(', ');
 }

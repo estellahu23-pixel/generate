@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Drill from './Drill';
 import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
-export interface RangeFocus { spotId: string; hand?: string }
+/** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
+export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
 
 const KINDS: [SpotKind, string][] = [
   ['rfi', 'Open 开池'],
@@ -75,7 +76,8 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
     if (focus && SPOT_BY_ID.has(focus.spotId)) {
       setSpotId(focus.spotId);
       setHand(focus.hand ?? null);
-      setMode('chart');
+      if (focus.drill) setDrillSpot(focus.spotId);
+      setMode(focus.drill ? 'drill' : 'chart');
     }
   }, [focus]);
 
