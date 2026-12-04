@@ -21,6 +21,7 @@ export type LeakTag =
   | 'rfi-tight' | 'rfi-loose' | 'limp'
   | 'vsopen-tight' | 'vsopen-loose-call' | 'vsopen-passive' | 'vsopen-loose-3bet'
   | 'vs3bet-overfold' | 'vs3bet-loose'
+  | 'iso-passive' | 'iso-loose'
   | 'post-bad-call' | 'post-tight-fold';
 
 export interface Decision {
@@ -73,6 +74,8 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
   'vsopen-passive': { title: '该 3Bet 的牌只是跟注', advice: '强牌和部分同花 A（A5s、A4s）应该 3Bet，平跟会放进后面的人、浪费价值。' },
   'vsopen-loose-3bet': { title: '3Bet 太宽', advice: '3Bet 的牌要么够强拿价值，要么有阻断牌和可玩性（A5s 这类）。随便的牌 3Bet 被 4Bet 就只能弃。' },
   'vs3bet-overfold': { title: '被 3Bet 后弃牌太多', advice: '你开池后被 3Bet，范围表里有不少牌应该继续（跟注或 4Bet）。弃太多，对手 3Bet 你就稳赚。' },
+  'iso-passive': { title: '面对 Limp 打得太被动', advice: '前面有人 Limp 时，强牌要 Iso Raise（4BB + 每多 1 个 Limper 加 1BB），把弱的 Limper 隔离成单挑。跟着 Limp 或弃掉都会少赚。' },
+  'iso-loose': { title: '面对 Limp 玩得太宽', advice: '有人 Limp 不代表什么牌都能玩：弱的不同花牌跟着进池，翻牌后常常被压制。没有在表里的牌直接 Fold。' },
   'vs3bet-loose': { title: '被 3Bet 后继续得太宽', advice: '面对 3Bet，底池已经很大，弱牌继续会在翻牌后很难打。只用范围里的牌继续。' },
   'post-bad-call': { title: '翻牌后跟注价格不够', advice: '跟注前先算 Pot Odds：需要的胜率 = 跟注额 ÷（底池 + 跟注额）。胜率明显不够时，除非有很大的隐含赔率，否则应该弃牌。' },
   'post-tight-fold': { title: '翻牌后弃牌太紧', advice: '对手下注小、你的胜率又明显够时，弃牌会被对手的小注不断剥削。记住：只要胜率高于 Pot Odds，跟注长期就是赚的。' },
@@ -80,7 +83,11 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
 
 function preflopLeak(kind: Spot['kind'], a: Answer, f: { raise: number; call: number; fold: number }): LeakTag {
   const cont = f.raise + f.call;
-  if (kind === 'rfi') return a === 'fold' ? 'rfi-tight' : a === 'call' ? 'limp' : 'rfi-loose';
+  if (kind === 'rfi' || kind === 'rfi9') return a === 'fold' ? 'rfi-tight' : a === 'call' ? 'limp' : 'rfi-loose';
+  if (kind === 'iso') {
+    if (a === 'raise') return 'iso-loose';
+    return f.raise >= 0.5 || (a === 'fold' && cont >= 0.5) ? 'iso-passive' : 'iso-loose';
+  }
   if (kind === 'vsOpen') {
     if (a === 'fold') return 'vsopen-tight';
     if (a === 'call') return f.raise > f.fold ? 'vsopen-passive' : 'vsopen-loose-call';
@@ -100,8 +107,9 @@ export function gradePreflop(c: HandCtx, index: number): Decision | null {
   const hand = handLabel(c.hole[0], c.hole[1]);
   const f = freqOf(spot, hand);
   // In an open-raise spot a "call" is a limp.
-  const v = spot.kind === 'rfi' && ans === 'call' ? 'wrong' : grade(spot, hand, ans);
-  const name = (x: Answer) => (x === 'raise' ? spot.raiseLabel : x === 'call' ? (spot.kind === 'rfi' ? 'Limp' : 'Call') : 'Fold');
+  const open = spot.kind === 'rfi' || spot.kind === 'rfi9';
+  const v = open && ans === 'call' ? 'wrong' : grade(spot, hand, ans);
+  const name = (x: Answer) => (x === 'raise' ? spot.raiseLabel : x === 'call' ? (open ? 'Limp' : spot.callLabel) : 'Fold');
   const chart = describe(spot, f);
   const did = `${spot.hero} 用 ${hand} ${name(ans)}`;
   if (v === 'correct') return { index, street: 'preflop', verdict: 'good', title: `${did}`, detail: `符合范围表（${chart}）。`, spotId: spot.id, hand };
@@ -116,7 +124,7 @@ export function gradePreflop(c: HandCtx, index: number): Decision | null {
 function describe(spot: Spot, f: { raise: number; call: number; fold: number }): string {
   const parts: string[] = [];
   if (f.raise > 0.001) parts.push(`${spot.raiseLabel} ${pct(f.raise)}`);
-  if (f.call > 0.001) parts.push(`Call ${pct(f.call)}`);
+  if (f.call > 0.001) parts.push(`${spot.callLabel} ${pct(f.call)}`);
   if (f.fold > 0.001) parts.push(`Fold ${pct(f.fold)}`);
   return parts.join(' · ');
 }
@@ -135,7 +143,7 @@ export function villainRange(c: HandCtx, seat: number): string {
     const raises = before.filter((a) => a.type === 'raise').length;
     return raises >= 2 ? 'QQ+, AKs, AKo' : '';
   }
-  const m = last.type === 'call' ? look.spot.call : look.spot.raise;
+  const m = last.type === 'call' || last.type === 'check' ? look.spot.call : look.spot.raise;
   const text = rangeText(m);
   return text || rangeText(look.spot.raise);
 }
@@ -212,7 +220,7 @@ export interface Report {
   rates: { title: string; hint: string; rows: RateRow[] }[];
 }
 
-const POS_ORDER: Position[] = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+const POS_ORDER: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
 export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>): Report {
   let graded = 0, good = 0, ok = 0, mistakes = 0;
@@ -222,6 +230,7 @@ export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>):
     defend: new Map<string, RateRow>(),
     threeBet: new Map<string, RateRow>(),
     vs3bet: new Map<string, RateRow>(),
+    iso: new Map<string, RateRow>(),
   };
   const bump = (m: Map<string, RateRow>, key: string, label: string, actual: number, expected: number) => {
     const r = m.get(key) ?? { key, label, n: 0, actual: 0, expected: 0 };
@@ -248,7 +257,8 @@ export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>):
         const f = freqOf(spot, d.hand);
         const a = ANSWER[c.actions[d.index].type];
         const cont = a !== 'fold' ? 1 : 0;
-        if (spot.kind === 'rfi') bump(fam.open, spot.hero, spot.hero, a === 'raise' ? 1 : 0, f.raise);
+        if (spot.kind === 'rfi' || spot.kind === 'rfi9') bump(fam.open, spot.hero, spot.hero, a === 'raise' ? 1 : 0, f.raise);
+        else if (spot.kind === 'iso') bump(fam.iso, spot.hero, spot.hero, a === 'raise' ? 1 : 0, f.raise);
         else if (spot.kind === 'vsOpen') {
           bump(fam.defend, spot.hero, spot.hero, cont, f.raise + f.call);
           bump(fam.threeBet, spot.hero, spot.hero, a === 'raise' ? 1 : 0, f.raise);
@@ -270,6 +280,7 @@ export function buildReport(hands: HandRecord[], post: Map<string, Decision[]>):
       { title: '面对 Open 继续率', hint: '跟注或 3Bet 的比例', rows: sortRows(fam.defend) },
       { title: '3Bet 率', hint: '面对 Open 时 3Bet 的比例', rows: sortRows(fam.threeBet) },
       { title: '被 3Bet 后继续率', hint: '你开池被 3Bet 后，跟注或 4Bet 的比例', rows: sortRows(fam.vs3bet) },
+      { title: 'Iso Raise 率（前面有人 Limp）', hint: '面对 Limp 时加注的比例', rows: sortRows(fam.iso) },
     ],
   };
 }

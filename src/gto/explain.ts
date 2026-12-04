@@ -85,9 +85,19 @@ function handLine(hand: string): string {
 }
 
 const BEHIND: Record<string, number> = { UTG: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 };
+const BEHIND9: Record<string, number> = { UTG: 8, 'UTG+1': 7, 'UTG+2': 6, LJ: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 };
 
 function contextLine(spot: Spot): string {
   const t = spotTotals(spot);
+  if (spot.kind === 'rfi9') {
+    const n = BEHIND9[spot.hero];
+    if (spot.hero === 'SB') return `SB 只需要打过 BB 一个人，范围很宽（约 ${pct(1 - t.fold)} 的牌），但翻牌后永远没有位置。`;
+    return `9 人桌 ${spot.hero} 后面还有 ${n} 个人没说话，${n >= 6 ? '比 6 人桌的 UTG 还多，有人拿到大牌的机会更大，范围要比 6 人桌更紧' : n >= 4 ? '范围和 6 人桌同名位置差不多' : '只剩后位和盲注，偷盲很划算，范围可以很宽'}（这张表大约开 ${pct(1 - t.fold)} 的牌）。线下对手跟注偏多、诈唬偏少，开池范围以有价值的牌为主。`;
+  }
+  if (spot.kind === 'iso') {
+    if (spot.hero === 'BB') return `你已经投了 1BB，可以免费看 Flop，所以不该弃牌。翻牌后没有位置，只用强牌（约 ${pct(t.raise)}）加注，把底池做大。`;
+    return `Limper 的范围通常很弱（强牌一般会加注），Iso Raise 能把他隔离成单挑、拿到主动权，还常常直接赢下底池；能玩但不够强的牌跟着 Limp 便宜看 Flop。这张表大约 Iso Raise ${pct(t.raise)}、${spot.callLabel} ${pct(t.call)}。`;
+  }
   if (spot.kind === 'rfi') {
     const n = BEHIND[spot.hero];
     if (spot.hero === 'SB') return `SB 只需要打过 BB 一个人，所以范围很宽（约 ${pct(1 - t.fold)} 的牌）；但翻牌后永远没有位置。`;
@@ -107,8 +117,14 @@ function contextLine(spot: Spot): string {
 
 /** Extra line on raise vs call when both are in play. */
 function raiseCallLine(spot: Spot, hand: string): string | null {
-  if (spot.kind === 'rfi') return null;
+  if (spot.kind === 'rfi' || spot.kind === 'rfi9') return null;
   const f = freqOf(spot, hand);
+  if (spot.kind === 'iso') {
+    if (f.raise >= 0.5) return 'Iso Raise：这手牌比 Limper 的范围强很多，加注能拿价值，还能把后面的人赶走、翻牌后单挑有位置（或有主动权）。';
+    if (spot.hero === 'BB' && f.call >= 0.5) return '直接 Check：免费看 Flop。这手牌加注后被跟注，没有位置会很难打。';
+    if (f.call >= 0.5) return `${spot.callLabel}：这类牌靠中大牌（三条、同花、顺子）赚钱，便宜看 Flop 最合适，不需要把底池做大。`;
+    return null;
+  }
   const { hi, lo, pair, suited } = parseHand(hand);
   if (f.raise >= 0.5) {
     if ((pair && hi >= 10) || (hi === 12 && lo >= 10)) return `用 ${spot.raiseLabel} 是为了拿价值：这手牌比对手的大部分范围强，要把底池做大。`;
@@ -120,5 +136,7 @@ function raiseCallLine(spot: Spot, hand: string): string | null {
 }
 
 export function whyLines(spot: Spot, hand: string): string[] {
+  // In the BB facing a limp nothing folds: the family edge and "usually fold this" lines don't apply.
+  if (spot.kind === 'iso' && spot.hero === 'BB') return [raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
   return [familyLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
 }

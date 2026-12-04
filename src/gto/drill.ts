@@ -150,6 +150,12 @@ export function weakSpots(s: DrillStats, minN = 5, limit = 3) {
 /** One-line description of the situation, as it would happen at the table. */
 export function situation(spot: Spot): string {
   if (spot.kind === 'rfi') return `前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
+  if (spot.kind === 'rfi9') return `9 人桌，前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
+  if (spot.kind === 'iso') {
+    if (spot.hero === 'BB') return '前面有 1 人 Limp（跟 1BB），其他人都 Fold，轮到你在 BB（可以免费 Check）。';
+    if (spot.hero === 'SB') return '前面有 1 人 Limp（跟 1BB），其他人都 Fold，轮到你在 SB（补 0.5BB 就能看 Flop）。';
+    return `前面有 1 人 Limp（跟 1BB），其他人都 Fold，轮到你在 ${spot.hero} 行动。`;
+  }
   if (spot.kind === 'vsOpen') {
     const size = spot.villain === 'SB' ? '3BB' : '2.5BB';
     const gap = POSITIONS.indexOf(spot.hero) - POSITIONS.indexOf(spot.villain!) > 1;

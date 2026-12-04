@@ -83,7 +83,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
     <section className="panel drill-card">
       <div className="drill-meta">
         <span className="drill-tag">{tag}{spot.title}</span>
-        <span className="muted">6 人桌 · 100BB</span>
+        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : '6 人桌 · 100BB'}</span>
       </div>
       <p className="drill-situation">{situation(spot)}</p>
       <div className="drill-hand">
@@ -94,7 +94,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
       <div className="buttons drill-buttons">
         <button className={btnClass('fold', 'fold')} onClick={() => submit('fold')} disabled={!!answer}>Fold <kbd>F</kbd></button>
         {spot.call.size > 0 && (
-          <button className={btnClass('call', 'call')} onClick={() => submit('call')} disabled={!!answer}>Call <kbd>C</kbd></button>
+          <button className={btnClass('call', 'call')} onClick={() => submit('call')} disabled={!!answer}>{spot.callLabel} <kbd>C</kbd></button>
         )}
         <button className={btnClass('raise', 'raise')} onClick={() => submit('raise')} disabled={!!answer}>{spot.raiseLabel} <kbd>R</kbd></button>
       </div>
@@ -107,7 +107,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
           </div>
           <FreqBar f={f} className="lg" />
           <div className="drill-freqs">{describeFreq(spot, f)}</div>
-          <p className="drill-explain">{explainRange(verdict, answer, f, spot.raiseLabel)}</p>
+          <p className="drill-explain">{explainRange(verdict, answer, f, spot.raiseLabel, spot.callLabel)}</p>
           <WhyList lines={whyLines(spot, q.hand)} />
           <NextRow onNext={onNext} label={nextLabel} extra={extra} />
         </div>
@@ -125,8 +125,8 @@ export function WhyList({ lines }: { lines: string[] }) {
   );
 }
 
-function explainRange(v: Verdict, a: Answer, f: { raise: number; call: number; fold: number }, raiseLabel: string): string {
-  const name = (x: Answer) => (x === 'raise' ? raiseLabel : x === 'call' ? 'Call' : 'Fold');
+function explainRange(v: Verdict, a: Answer, f: { raise: number; call: number; fold: number }, raiseLabel: string, callLabel: string): string {
+  const name = (x: Answer) => (x === 'raise' ? raiseLabel : x === 'call' ? callLabel : 'Fold');
   const best = (['raise', 'call', 'fold'] as Answer[]).reduce((m, x) => (f[x] > f[m] ? x : m), 'raise');
   if (v === 'correct') {
     return f[a] >= 0.999 ? `这手牌在这个场景总是 ${name(a)}。` : `这是混合手牌，${name(a)} 占 ${pct(f[a])}，你的选择是主要打法。`;

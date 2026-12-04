@@ -333,6 +333,7 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 /* ---------- GTO range charts ---------- */
 .ranges { max-width: 1180px; margin: 0 auto; }
 .range-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
+.kind-groups { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); }
 .seg-group { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: var(--r-sm); }
 .seg-group button { background: transparent; border: none; min-height: 32px; padding: 5px 14px; color: var(--muted); border-radius: 4px; }
 .seg-group button:hover:not(:disabled) { color: var(--fg); }
@@ -408,6 +409,8 @@ button.link:hover:not(:disabled) { text-decoration: underline; text-underline-of
   .seg-group { width: 100%; }
   .seg-group button { flex: 1; padding: 5px 6px; }
   .range-legend .muted { margin-left: 0; }
+  .kind-groups, .kind-groups .picker { width: 100%; }
+  .kind-groups .picker-label { min-width: 5.5em; }
 }
 
 /* ---------- Range drill ---------- */

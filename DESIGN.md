@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the live cash preflop charts (9-handed Open and facing limps). The range page now groups chart kinds as 6 人桌 and 线下现金局, each with its own segmented control, and live charts carry an adjustments panel in the side column. Answer buttons read the spot's own labels (Iso Raise, 跟着 Limp, Check, 补齐).
 - 2026-12-04: the sync dialog now shows record counts for this device and for the server, pulls when the window gets focus, and warns before joining with a code that has no data on the server (usually a one-letter typo).
 - 2026-12-04: added multi-device sync (header status button and dialog).
 - 2026-12-04: added an 安装到桌面 secondary button in the header. It shows only when the browser offers to install the app (Chrome / Edge) and is hidden on mobile.

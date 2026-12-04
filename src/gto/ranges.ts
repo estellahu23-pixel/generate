@@ -15,10 +15,14 @@ import { GameState, LoggedAction, positionName } from '../engine/game';
  * When a hand appears twice in one action string, the later token wins.
  */
 
-export type Position = 'UTG' | 'HJ' | 'CO' | 'BTN' | 'SB' | 'BB';
+export type Position = 'UTG' | 'UTG+1' | 'UTG+2' | 'LJ' | 'HJ' | 'CO' | 'BTN' | 'SB' | 'BB';
 export const POSITIONS: Position[] = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+/** Full-ring (9-handed) positions, first to act first. */
+export const POSITIONS_9: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
-export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet';
+/** rfi9: full-ring opens; iso: facing one limper (live cash games). */
+export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso';
+export const LIVE_KINDS: SpotKind[] = ['rfi9', 'iso'];
 
 export interface Freq { raise: number; call: number; fold: number }
 
@@ -203,11 +207,67 @@ const VS_3BET: RawSpot[] = [
     note: 'SB 被 BB 3Bet 后没有位置，跟注范围要比 BTN 紧得多。' },
 ];
 
+// ---------------- Live full-ring charts ----------------
+// Live cash games: 9-handed, opens to about 3BB, lots of limping, players call too wide and rarely bluff.
+// Early positions open tighter than in 6-max (more players left to act); value hands gain, thin bluffs lose.
+
+const DEEP = '筹码 200BB 以上时：小对子、同花连张这类能做成大牌的牌更值钱；AJo、KQo 这类容易被压制的牌要更小心。';
+
+const RFI9: RawSpot[] = [
+  { kind: 'rfi9', hero: 'UTG', raise: '77+, 66:0.5, 55:0.3, ATs+, A5s:0.5, KTs+, QTs+, JTs, T9s:0.3, AJo+, KQo' },
+  { kind: 'rfi9', hero: 'UTG+1', raise: '66+, 55:0.5, 44:0.3, A9s+, A5s, A4s:0.5, KTs+, QTs+, JTs, T9s:0.5, 98s:0.3, AJo+, KQo' },
+  { kind: 'rfi9', hero: 'UTG+2', raise: '55+, 44:0.5, 33:0.3, A8s+, A5s-A4s, A3s:0.5, KTs+, K9s:0.5, QTs+, Q9s:0.3, J9s+, T9s, 98s:0.5, 87s:0.3, ATo+, KJo+, QJo:0.3' },
+  { kind: 'rfi9', hero: 'LJ', raise: '44+, 33:0.5, 22:0.5, A2s+, K9s+, QTs+, Q9s:0.5, JTs, J9s:0.5, T9s, 98s:0.5, 87s:0.5, 76s:0.5, ATo+, KJo+, QJo:0.3' },
+  { kind: 'rfi9', hero: 'HJ', raise: '33+, 22:0.5, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, 65s:0.5, ATo+, A9o:0.3, KTo+, QJo, QTo:0.3, JTo:0.3' },
+  { kind: 'rfi9', hero: 'CO', raise: '22+, A2s+, K5s+, Q8s+, Q7s:0.5, J8s+, T8s+, T7s:0.5, 97s+, 86s+, 75s+, 65s, 64s:0.5, 54s, A8o+, A5o:0.5, KTo+, K9o:0.3, QTo+, JTo, T9o:0.3' },
+  { kind: 'rfi9', hero: 'BTN', raise: '22+, A2s+, K2s+, Q4s+, Q3s:0.5, J6s+, J5s:0.5, T6s+, 96s+, 85s+, 75s+, 74s:0.5, 64s+, 53s+, 43s:0.5, A2o+, K8o+, K7o:0.5, Q9o+, Q8o:0.5, J8o+, T8o+, 98o, 87o:0.3',
+    note: '线下的盲注常常防守太宽、翻牌后又打得被动，BTN 开池依然很赚；遇到喜欢 3Bet 的盲注，就把最差的那部分不同花牌去掉。' },
+  { kind: 'rfi9', hero: 'SB', raise: '22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, 53s:0.5, A2o+, K9o+, K8o:0.5, QTo+, Q9o:0.5, J9o+, T9o:0.5',
+    note: '和 6 人桌一样用 Raise-or-Fold。线下 BB 很爱防守，最边缘的牌（K8o、Q9o 这类）可以直接弃。' },
+];
+
+/** Facing one limper. The BB can always check, so every hand it doesn't raise is a check (call). */
+const ISO: RawSpot[] = [
+  { kind: 'iso', hero: 'LJ',
+    raise: '77+, A9s+, A5s:0.5, KTs+, QJs, JTs:0.5, AJo+, KQo',
+    call: '66-22, A8s:0.5, A7s:0.5, A6s:0.5, A4s:0.5, A3s:0.5, A2s:0.5, QTs, JTs:0.5, J9s:0.3, T9s, 98s, 87s:0.5, 76s:0.5' },
+  { kind: 'iso', hero: 'HJ',
+    raise: '66+, A8s+, A5s-A4s, KTs+, QTs+, JTs, ATo+, KJo+',
+    call: '55-22, A7s-A6s, A3s-A2s, K9s:0.5, Q9s:0.5, J9s, T9s, 98s, 87s, 76s, 65s:0.5' },
+  { kind: 'iso', hero: 'CO',
+    raise: '55+, A7s+, A5s-A2s, K9s+, Q9s+, J9s+, T9s, 98s:0.5, ATo+, KJo+, QJo:0.5',
+    call: '44-22, A6s, K8s:0.5, T8s, 98s:0.5, 97s:0.5, 87s, 76s, 65s, 54s:0.5, KTo:0.3, QJo:0.5' },
+  { kind: 'iso', hero: 'BTN',
+    raise: '44+, A2s+, K8s+, Q9s+, J9s+, T9s, 98s, 87s:0.5, A9o+, KTo+, QTo+, JTo:0.5',
+    call: '33-22, K7s:0.5, K6s:0.5, K5s:0.5, Q8s, J8s, T8s, 97s, 87s:0.5, 76s, 65s, 54s, A8o:0.3, JTo:0.5, T9o:0.3' },
+  { kind: 'iso', hero: 'SB',
+    raise: '77+, A9s+, A5s:0.6, KTs+, QJs, AJo+, KQo',
+    call: '66-22, A8s-A6s, A5s:0.4, A4s-A2s, K9s-K6s, QTs-Q8s, J8s+, T8s+, 97s+, 86s+, 75s+, 64s+, 54s, ATo, A9o:0.5, KJo, KTo:0.5, QJo, JTo',
+    note: 'SB 只要补 0.5BB 就能看 Flop，价格很好，所以可以补齐（Complete）很多牌；但翻牌后永远第一个行动，强牌要 Raise 把底池做大、把 Limper 赶走。' },
+  { kind: 'iso', hero: 'BB',
+    raise: '88+, ATs+, A5s:0.5, KQs, KJs:0.5, AJo+, KQo:0.5',
+    note: 'BB 面对 Limp 可以免费看 Flop，永远不要弃牌。没有位置，所以只用强牌加注，其余全部 Check。' },
+];
+
 const IP = (hero: Position, villain?: Position) =>
   villain ? POSITIONS.indexOf(hero) > POSITIONS.indexOf(villain) && hero !== 'SB' && hero !== 'BB' : false;
 
 function build(r: RawSpot): Spot {
   const base = { kind: r.kind, hero: r.hero, villain: r.villain, note: r.note, raise: parseRange(r.raise), call: parseRange(r.call ?? '') };
+  if (r.kind === 'rfi9') {
+    return { ...base, id: `rfi9-${r.hero}`, title: `9 人桌 ${r.hero} Open（前面全部 Fold）`, raiseLabel: 'Raise', callLabel: 'Call',
+      sizing: r.hero === 'SB' ? 'Raise 到 3–3.5BB' : 'Raise 到 3BB（线下常见尺寸；前面有人 Limp 时见「面对 Limp」）',
+      note: [r.note, DEEP].filter(Boolean).join(' ') };
+  }
+  if (r.kind === 'iso') {
+    const oop = r.hero === 'SB' || r.hero === 'BB';
+    // In the BB every hand that isn't raised checks.
+    if (r.hero === 'BB') base.call = new Map(ALL_HANDS.map((h) => [h, 1 - (base.raise.get(h) ?? 0)]));
+    return { ...base, id: `iso-${r.hero}`, title: `${r.hero} 面对 1 个 Limper`,
+      raiseLabel: 'Iso Raise', callLabel: r.hero === 'BB' ? 'Check' : r.hero === 'SB' ? '补齐' : '跟着 Limp',
+      sizing: oop ? 'Iso Raise 到 5BB，每多 1 个 Limper 再加 1BB（没有位置，要大一点）' : 'Iso Raise 到 4BB，每多 1 个 Limper 再加 1BB',
+      note: [r.note, '前面有 2 个以上 Limper 时：Iso Raise 只用更强的牌，小对子和同花连张更适合跟着 Limp 便宜看 Flop（赔率更好）。', DEEP].filter(Boolean).join(' ') };
+  }
   if (r.kind === 'rfi') {
     return { ...base, id: `rfi-${r.hero}`, title: `${r.hero} Open（前面全部 Fold）`, raiseLabel: 'Raise', callLabel: 'Call',
       sizing: r.hero === 'SB' ? 'Raise 到 3BB' : 'Raise 到 2.5BB' };
@@ -220,7 +280,7 @@ function build(r: RawSpot): Spot {
     sizing: '4Bet 到约 2.2 倍；被后位 3Bet（你有位置）时可以略宽地 Call，被盲注 3Bet 时同样适用' };
 }
 
-export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET].map(build);
+export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO].map(build);
 /** A chart range written back out in range syntax. */
 export function rangeText(m: Map<string, number>): string {
   return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
@@ -240,26 +300,45 @@ export function spotForGame(g: GameState, heroSeat = 0): SpotLookup {
 /** The context a preflop decision is made in: everything before the decision. */
 export interface PreflopCtx { n: number; button: number; heroSeat: number; bb: number; stackStart: number; actions: LoggedAction[] }
 
+/** Full-ring early seats have no 6-max chart of their own: use the nearest one. */
+const AS_OPENER_6: Partial<Record<Position, Position>> = { 'UTG+1': 'UTG', 'UTG+2': 'UTG', LJ: 'UTG' };
+const AS_DEFENDER_6: Partial<Record<Position, Position>> = { 'UTG+1': 'HJ', 'UTG+2': 'HJ', LJ: 'HJ' };
+
 /** Which chart applies to the hero, given the actions taken so far this hand. */
 export function spotFor(c: PreflopCtx): SpotLookup {
   const { n, heroSeat } = c;
   const g = { button: c.button, bb: c.bb };
-  if (n !== 6) return { spot: null, reason: '范围表只适用于 6 人桌。' };
+  if (n < 6) return { spot: null, reason: '范围表适用于 6 人桌和 7–9 人的满桌。' };
+  const full = n > 6;
   const hero = positionName(heroSeat, g.button, n) as Position;
   const pre = c.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
   const raises = pre.filter((a) => a.type === 'raise' || a.type === 'bet');
   const stackBB = c.stackStart / g.bb;
   const deep = Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
+  const fullNote = full ? '这手是满桌，这里借用 6 人桌的表：前位的范围比 6 人桌更紧，你继续的范围也应该紧一些。' : undefined;
   const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' ') || undefined;
 
   if (raises.length === 0) {
-    if (pre.some((a) => a.type === 'call')) return { spot: null, reason: '前面有人 Limp，标准范围表不覆盖。一般用 Open 范围的前半部分 Raise（约多加 1BB/每个 Limper）。' };
+    const limps = pre.filter((a) => a.type === 'call').length;
+    if (limps) {
+      const near = AS_DEFENDER_6[hero] ? 'LJ' : hero;
+      const spot = SPOT_BY_ID.get(`iso-${near}`);
+      if (!spot) return { spot: null, reason: '前面有人 Limp，这个位置没有对应的表。' };
+      return {
+        spot,
+        caveat: join(
+          near !== hero ? `你在 ${hero}，按 LJ 的表看，范围再紧一点。` : undefined,
+          limps > 1 ? `前面有 ${limps} 个人 Limp：Iso Raise 要更大（每多 1 人加 1BB），只用更强的牌；小对子、同花连张更适合跟着 Limp。` : undefined,
+          deep,
+        ),
+      };
+    }
     if (hero === 'BB') return { spot: null, reason: '没人加注，你可以免费 Check 看 Flop。' };
-    return { spot: SPOT_BY_ID.get(`rfi-${hero}`)!, caveat: deep };
+    return { spot: SPOT_BY_ID.get(full ? `rfi9-${hero}` : `rfi-${hero}`)!, caveat: deep };
   }
   if (raises.length === 1) {
     const opener = positionName(raises[0].seat, g.button, n) as Position;
-    const spot = SPOT_BY_ID.get(`vs-${hero}-${opener}`);
+    const spot = SPOT_BY_ID.get(`vs-${AS_DEFENDER_6[hero] ?? hero}-${AS_OPENER_6[opener] ?? opener}`);
     if (!spot) return { spot: null, reason: '这个位置组合没有范围表。' };
     const firstRaiseIdx = pre.indexOf(raises[0]);
     const limpers = pre.slice(0, firstRaiseIdx).some((a) => a.type === 'call');
@@ -269,6 +348,7 @@ export function spotFor(c: PreflopCtx): SpotLookup {
     return {
       spot,
       caveat: join(
+        fullNote,
         callers ? `已经有 ${callers} 人跟注（Squeeze 场景）：3Bet 要更大，Call 的范围要更紧。` : undefined,
         limpers ? '前面有人 Limp，范围仅供参考。' : undefined,
         big, deep,
@@ -276,10 +356,10 @@ export function spotFor(c: PreflopCtx): SpotLookup {
     };
   }
   if (raises.length === 2 && raises[0].seat === heroSeat) {
-    const spot = SPOT_BY_ID.get(`3b-${hero}`);
+    const spot = SPOT_BY_ID.get(`3b-${AS_OPENER_6[hero] ?? hero}`);
     if (!spot) return { spot: null, reason: '这个位置没有范围表。' };
     const tb = positionName(raises[1].seat, g.button, n);
-    return { spot, caveat: join(`3Bet 来自 ${tb}。`, deep) };
+    return { spot, caveat: join(`3Bet 来自 ${tb}。`, fullNote, deep) };
   }
   return { spot: null, reason: '4Bet 及以上的底池，范围表不覆盖。这时通常只继续 QQ+、AK 这类强牌。' };
 }

@@ -89,8 +89,14 @@ export type PlayerAction =
   | { type: 'call' }
   | { type: 'raise'; to: number }; // covers bets too
 
+/** Seat names by table size, counted from the button. Up to 6 seats keep the 6-max names. */
+const FULL_RING: Record<number, string[]> = {
+  7: ['BTN', 'SB', 'BB', 'UTG', 'LJ', 'HJ', 'CO'],
+  8: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'LJ', 'HJ', 'CO'],
+  9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO'],
+};
 export const positionName = (seat: number, button: number, n = 6) =>
-  POSITIONS_6MAX[(seat - button + n) % n];
+  (FULL_RING[n] ?? POSITIONS_6MAX)[(seat - button + n) % n];
 
 const nextSeat = (s: number, n: number) => (s + 1) % n;
 

@@ -26,7 +26,8 @@ const PRESETS: { group: string; items: { label: string; text: string }[] }[] = [
   ] },
   { group: 'GTO 范围表', items: SPOTS.flatMap((s) => [
     { label: `${s.title} · ${s.raiseLabel}`, text: rangeText(s.raise) },
-    ...(s.call.size ? [{ label: `${s.title} · Call`, text: rangeText(s.call) }] : []),
+    // BB facing a limp "calls" (checks) with everything: not a useful range to load.
+    ...(s.call.size && s.id !== 'iso-BB' ? [{ label: `${s.title} · ${s.callLabel}`, text: rangeText(s.call) }] : []),
   ]) },
 ];
 

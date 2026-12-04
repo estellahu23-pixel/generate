@@ -2,15 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import Drill from './Drill';
 import { WhyList } from './questions';
 import { whyLines } from '../gto/explain';
-import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
+import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 /** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
 export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
 
-const KINDS: [SpotKind, string][] = [
-  ['rfi', 'Open 开池'],
-  ['vsOpen', '面对 Open'],
-  ['vs3bet', '面对 3Bet'],
+const KIND_GROUPS: { label: string; kinds: [SpotKind, string][] }[] = [
+  { label: '6 人桌', kinds: [['rfi', 'Open 开池'], ['vsOpen', '面对 Open'], ['vs3bet', '面对 3Bet']] },
+  { label: '线下现金局', kinds: [['rfi9', '9 人桌 Open'], ['iso', '面对 Limp']] },
 ];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -125,11 +124,18 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
     <div className="ranges">
       {modeSwitch}
       <section className="panel range-controls">
-        <div className="seg-group" role="tablist" aria-label="场景">
-          {KINDS.map(([k, name]) => (
-            <button key={k} role="tab" aria-selected={spot.kind === k} className={spot.kind === k ? 'active' : ''} onClick={() => pick(k, spot.hero, spot.villain)}>
-              {name}
-            </button>
+        <div className="kind-groups">
+          {KIND_GROUPS.map((g) => (
+            <div key={g.label} className="picker">
+              <span className="picker-label">{g.label}</span>
+              <div className="seg-group" role="tablist" aria-label={g.label}>
+                {g.kinds.map(([k, name]) => (
+                  <button key={k} role="tab" aria-selected={spot.kind === k} className={spot.kind === k ? 'active' : ''} onClick={() => pick(k, spot.hero, spot.villain)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
         <div className="range-pickers">
@@ -193,11 +199,25 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
             <h3>怎么看这张表</h3>
             <ul>
               <li>右上半区是同花（s），左下半区是不同花（o），对角线是对子。</li>
-              <li>深蓝 = {spot.raiseLabel}，浅蓝 = Call，灰色 = Fold。一格里有两种颜色，就是<b>混合策略</b>：同一手牌按比例有时这样打、有时那样打。</li>
+              <li>深蓝 = {spot.raiseLabel}，浅蓝 = {spot.callLabel}，灰色 = Fold。一格里有两种颜色，就是<b>混合策略</b>：同一手牌按比例有时这样打、有时那样打。</li>
               <li>刚开始学，可以把混合的手牌简化成占比更大的那个动作，损失很小。</li>
-              <li>这些是 6 人桌、100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>
+              {LIVE_KINDS.includes(spot.kind)
+                ? <li>线下表按 100BB、对手偏松偏被动来调整，不是 Solver 解；目的是在线下牌桌上好用、好记。</li>
+                : <li>这些是 6 人桌、100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>}
             </ul>
           </section>
+          {LIVE_KINDS.includes(spot.kind) && (
+            <section className="panel range-help">
+              <h3>线下现金局的调整</h3>
+              <ul>
+                <li><b>尺寸</b>：没人入池时 Open 到 3BB；前面有 Limper 时 Iso Raise 到 4BB，每多 1 个 Limper 再加 1BB，没有位置时再加 1BB。</li>
+                <li><b>对手跟得多、诈唬少</b>：拿到好牌多下注、下大一点；少用纯诈唬；对手在河牌突然加注，通常就是真的强。</li>
+                <li><b>很少 3Bet 的人 3Bet 了</b>：他的范围基本只有 QQ+、AK，JJ、AQ 这类牌不要硬拼。</li>
+                <li><b>筹码深（200BB+）</b>：小对子、同花连张这类能做成大牌的牌更值钱；AJo、KQo 这类容易被压制的牌要更小心。</li>
+                <li><b>多人底池</b>：前面人越多，越需要真正的好牌；顶对弱踢脚在多人底池里价值下降。</li>
+              </ul>
+            </section>
+          )}
         </aside>
       </div>
     </div>

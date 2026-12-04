@@ -61,6 +61,14 @@ export const STAGES: Stage[] = [
     ],
   },
   {
+    id: 'live', title: '线下：满桌和 Limp',
+    why: '线下现金局大多是 9 人桌，前面常有人 Limp。满桌的前位要更紧；面对 Limp 用 Iso Raise 隔离弱牌，是线下最赚钱的打法之一。',
+    reqs: [
+      { kind: 'acc', label: '范围练习：9 人桌 Open', keys: [R('rfi9')], n: 40, acc: 0.85 },
+      { kind: 'acc', label: '范围练习：面对 Limp', keys: [R('iso')], n: 40, acc: 0.8 },
+    ],
+  },
+  {
     id: 'play', title: '实战检验',
     why: '把练习的东西带到牌桌上：打够手数，让教练确认翻前决定已经稳定。',
     reqs: [

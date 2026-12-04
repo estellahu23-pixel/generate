@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_HANDS, freqOf, gridLabel, parseRange, SPOTS, spotTotals } from './ranges';
+import { ALL_HANDS, freqOf, gridLabel, parseRange, SPOTS, spotFor, spotTotals } from './ranges';
 
 describe('range parser', () => {
   it('expands plus, dash and connector ranges', () => {
@@ -33,7 +33,7 @@ describe('chart data', () => {
         expect(f.raise + f.call, `${s.id} ${h}`).toBeLessThanOrEqual(1 + 1e-9);
       }
       expect(freqOf(s, 'AA').fold, `${s.id} AA`).toBe(0);
-      expect(freqOf(s, '72o').raise + freqOf(s, '72o').call, `${s.id} 72o`).toBe(0);
+      if (s.id !== 'iso-BB') expect(freqOf(s, '72o').raise + freqOf(s, '72o').call, `${s.id} 72o`).toBe(0);
     }
   });
   it('open ranges widen with position', () => {
@@ -49,5 +49,38 @@ describe('chart data', () => {
     const def = (id: string) => 1 - spotTotals(SPOTS.find((s) => s.id === id)!).fold;
     expect(def('vs-BB-BTN')).toBeGreaterThan(def('vs-BB-CO'));
     expect(def('vs-BB-CO')).toBeGreaterThan(def('vs-BB-UTG'));
+  });
+});
+
+describe('live charts', () => {
+  const total = (id: string) => spotTotals(SPOTS.find((s) => s.id === id)!);
+  it('full-ring opens widen with position and early seats are tighter than 6-max UTG', () => {
+    const order = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN'].map((p) => total(`rfi9-${p}`).raise);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]);
+    expect(order[0]).toBeLessThan(total('rfi-UTG').raise);
+    expect(order[0]).toBeGreaterThan(0.06);
+  });
+  it('iso-raises widen with position, and the BB never folds to a limp', () => {
+    const order = ['LJ', 'HJ', 'CO', 'BTN'].map((p) => total(`iso-${p}`).raise);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]);
+    expect(total('iso-BB').fold).toBeLessThan(1e-9);
+    expect(freqOf(SPOTS.find((s) => s.id === 'iso-BB')!, 'AA').raise).toBe(1);
+  });
+});
+
+describe('chart lookup', () => {
+  const post = (seat: number, amount: number) => ({ seat, type: 'post' as const, amount, street: 'preflop' as const, total: amount });
+  const act = (seat: number, type: 'call' | 'fold' | 'raise', amount = 0) => ({ seat, type, amount, street: 'preflop' as const, total: amount });
+  it('uses the iso chart after a limp at 6-max', () => {
+    // 6 seats, button 0: SB 1, BB 2, UTG 3, HJ 4, CO 5. UTG limps, HJ folds, hero on CO.
+    const actions = [post(1, 50), post(2, 100), act(3, 'call', 100), act(4, 'fold')];
+    const r = spotFor({ n: 6, button: 0, heroSeat: 5, bb: 100, stackStart: 10000, actions });
+    expect(r.spot?.id).toBe('iso-CO');
+  });
+  it('uses the full-ring open chart at a 9-handed table', () => {
+    // 9 seats, button 0: UTG is seat 3, UTG+1 seat 4.
+    const actions = [post(1, 50), post(2, 100), act(3, 'fold')];
+    const r = spotFor({ n: 9, button: 0, heroSeat: 4, bb: 100, stackStart: 10000, actions });
+    expect(r.spot?.id).toBe('rfi9-UTG+1');
   });
 });
