@@ -1,0 +1,339 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BOT_PROFILES, BotStyle, decide, OPEN_RANGE } from '../ai/bot';
+import { handLabel } from '../engine/cards';
+import { equityVsRandom, preflopPercentile } from '../engine/equity';
+import {
+  applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES_ZH,
+} from '../engine/game';
+import { addHand, recordFromGame } from '../storage';
+import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
+
+const SB = 50, BB = 100, START = 100 * BB;
+const NAMES = ['你', '阿杰', '小美', '老王', 'Lucy', '大刘'];
+
+export const LINEUPS: Record<string, { label: string; styles: BotStyle[] }> = {
+  mixed: { label: '混合桌（各种风格）', styles: ['tag', 'lag', 'nit', 'station', 'fish'] },
+  soft: { label: '软桌（新手多）', styles: ['fish', 'station', 'fish', 'nit', 'station'] },
+  tough: { label: '硬桌（常规玩家）', styles: ['tag', 'lag', 'tag', 'lag', 'tag'] },
+};
+
+const SETTINGS_KEY = 'poker.settings.v1';
+interface Settings { lineup: string; hints: boolean; autoNext: boolean; fast: boolean }
+const loadSettings = (): Settings => ({
+  lineup: 'mixed', hints: true, autoNext: false, fast: false,
+  ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
+});
+
+export default function PlayTable({ onHandSaved }: { onHandSaved: () => void }) {
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const set = (patch: Partial<Settings>) => {
+    const s = { ...settings, ...patch };
+    setSettings(s);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  };
+  const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...LINEUPS[settings.lineup].styles], [settings.lineup]);
+
+  const [stacks, setStacks] = useState<number[]>(() => Array(6).fill(START));
+  const [button, setButton] = useState(() => Math.floor(Math.random() * 6));
+  const [handNo, setHandNo] = useState(0);
+  const [game, setGame] = useState<GameState | null>(null);
+  const [session, setSession] = useState({ hands: 0, net: 0 });
+  const savedHand = useRef(-1);
+  const heroBroke = stacks[0] < BB;
+
+  const deal = () => {
+    if (stacks[0] < BB) return;
+    // Bots that drop below 40BB reload to 100BB so the table stays deep.
+    const st = stacks.map((s, i) => (i > 0 && s < 40 * BB ? START : s));
+    const btn = (button + 1) % 6;
+    setStacks(st);
+    setButton(btn);
+    setHandNo(handNo + 1);
+    setGame(startHand(st.map((s, i) => ({ name: NAMES[i], stack: s })), btn, SB, BB, handNo + 1));
+  };
+
+  const rebuy = () => setStacks((s) => [START, ...s.slice(1)]);
+  const betweenHands = !game || !!game.result;
+
+  // Drive bots and finish hands.
+  useEffect(() => {
+    if (!game) return;
+    if (game.result) {
+      if (savedHand.current !== game.handNo) {
+        savedHand.current = game.handNo;
+        addHand(recordFromGame(game, styles));
+        setStacks(game.players.map((p) => p.stack));
+        setSession((s) => ({ hands: s.hands + 1, net: s.net + game.result!.net[0] }));
+        onHandSaved();
+      }
+      return;
+    }
+    if (game.toAct !== null && game.toAct !== 0) {
+      const heroOut = game.players[0].folded || game.players[0].allIn;
+      const delay = settings.fast || heroOut ? 250 : 750;
+      const t = setTimeout(() => {
+        const g2 = structuredClone(game);
+        applyAction(g2, decide(g2, styles[g2.toAct!] as BotStyle));
+        setGame(g2);
+      }, delay);
+      return () => clearTimeout(t);
+    }
+  }, [game, styles, settings.fast, onHandSaved]);
+
+  // Auto-deal the next hand.
+  useEffect(() => {
+    if (!game?.result || !settings.autoNext || heroBroke) return;
+    const t = setTimeout(deal, 2500);
+    return () => clearTimeout(t);
+  });
+
+  const act = (a: PlayerAction) => {
+    if (!game || game.toAct !== 0) return;
+    const g2 = structuredClone(game);
+    applyAction(g2, a);
+    setGame(g2);
+  };
+
+  const legal = game && game.toAct === 0 ? legalActions(game) : null;
+
+  // ---- Seats ----
+  const seats: SeatView[] = (game ? game.players : stacks.map((s, i) => ({ seat: i, name: NAMES[i], stack: s }))).map((p, i) => {
+    const gp = game?.players[i];
+    const res = game?.result;
+    const streetActions = game ? game.actions.filter((a) => a.seat === i && a.street === game.street && a.type !== 'post') : [];
+    const last = streetActions[streetActions.length - 1];
+    const shown = res?.shown[i];
+    const winner = !!res && res.pots.some((pot) => pot.winners.includes(i));
+    return {
+      name: p.name,
+      tag: i === 0 ? undefined : BOT_PROFILES[styles[i] as BotStyle].label,
+      stack: fmtBB(game?.result ? stacks[i] : p.stack, BB),
+      cards: gp?.hole ?? [],
+      faceUp: i === 0 || (!!res && !!shown),
+      folded: !!gp?.folded,
+      bet: gp && gp.bet > 0 && !res ? fmtBB(gp.bet, BB) : undefined,
+      position: positionName(i, game ? game.button : button),
+      isButton: (game ? game.button : button) === i,
+      acting: game?.toAct === i,
+      winner,
+      actionText: res ? (res.net[i] > 0 ? fmtSigned(res.net[i], BB) : undefined) : gp?.folded ? '弃牌' : last ? describeAction(last, BB) : undefined,
+      handName: shown?.name,
+      bestCards: shown?.best,
+      isHero: i === 0,
+    };
+  });
+
+  const resultText = game?.result
+    ? game.result.pots.map((pot, k) => {
+        const names = pot.winners.map((w) => game.players[w].name).join('、');
+        const how = game.result!.showdown ? `（${game.result!.shown[pot.winners[0]].name}）` : '';
+        const label = game.result!.pots.length > 1 ? (k === 0 ? '主池' : `边池${k}`) : '底池';
+        return `${names} 赢得${label} ${fmtBB(pot.amount, BB)}${how}`;
+      })
+    : [];
+
+  return (
+    <div className="play">
+      <div className="play-main">
+        <div className="toolbar">
+          <label>
+            对手：
+            <select value={settings.lineup} onChange={(e) => set({ lineup: e.target.value })} disabled={!!game && !game.result}>
+              {Object.entries(LINEUPS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </label>
+          <label><input type="checkbox" checked={settings.hints} onChange={(e) => set({ hints: e.target.checked })} /> 显示提示</label>
+          <label><input type="checkbox" checked={settings.autoNext} onChange={(e) => set({ autoNext: e.target.checked })} /> 自动下一手</label>
+          <label><input type="checkbox" checked={settings.fast} onChange={(e) => set({ fast: e.target.checked })} /> 快速</label>
+          {betweenHands && stacks[0] < START && stacks[0] >= BB && (
+            <button onClick={rebuy}>补码到 100BB</button>
+          )}
+          <span className="session">本次：{session.hands} 手，<b className={session.net >= 0 ? 'pos' : 'neg'}>{fmtSigned(session.net, BB)}</b></span>
+        </div>
+
+        <TableView
+          seats={seats}
+          board={game?.board ?? []}
+          potText={game ? `底池 ${fmtBB(potSize(game), BB)}` : ''}
+          center={
+            !game ? (
+              <button className="primary big" onClick={deal}>开始发牌</button>
+            ) : game.result ? (
+              <div className="result">
+                {resultText.map((t, i) => <div key={i}>{t}</div>)}
+                {heroBroke ? (
+                  <button className="primary" onClick={rebuy}>筹码输光了，重新买入 100BB</button>
+                ) : (
+                  <button className="primary" onClick={deal}>下一手 ▶</button>
+                )}
+              </div>
+            ) : null
+          }
+        />
+
+        <ActionBar game={game} legal={legal} act={act} />
+      </div>
+
+      <aside className="play-side">
+        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} />}
+        <HandLog game={game} />
+      </aside>
+    </div>
+  );
+}
+
+function ActionBar({ game, legal, act }: { game: GameState | null; legal: ReturnType<typeof legalActions>; act: (a: PlayerAction) => void }) {
+  const [to, setTo] = useState(0);
+  const key = game ? `${game.handNo}-${game.actions.length}` : '';
+  useEffect(() => {
+    if (legal) setTo(legal.minTo);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!game || !legal) {
+    return <div className="action-bar waiting">{game && !game.result ? '等待其他玩家行动…' : ' '}</div>;
+  }
+  const pot = potSize(game);
+  const facing = game.currentBet;
+  const presets: [string, number][] =
+    game.street === 'preflop'
+      ? facing <= game.bb
+        ? [['2.5BB', 2.5 * game.bb], ['3BB', 3 * game.bb], ['4BB', 4 * game.bb]]
+        : [['3倍', facing * 3], ['4倍', facing * 4]]
+      : [
+          ['1/3池', facing + (pot + legal.callAmount) / 3],
+          ['1/2池', facing + (pot + legal.callAmount) / 2],
+          ['2/3池', facing + ((pot + legal.callAmount) * 2) / 3],
+          ['满池', facing + pot + legal.callAmount],
+        ];
+  const clamp = (v: number) => Math.max(legal.minTo, Math.min(legal.maxTo, Math.round(v / game.sb) * game.sb));
+  const isBet = facing === 0;
+  const allIn = to >= legal.maxTo;
+
+  return (
+    <div className="action-bar">
+      <div className="buttons">
+        {legal.canFold && <button className="fold" onClick={() => act({ type: 'fold' })}>弃牌</button>}
+        {legal.canCheck ? (
+          <button className="call" onClick={() => act({ type: 'check' })}>过牌</button>
+        ) : (
+          <button className="call" onClick={() => act({ type: 'call' })}>
+            跟注 {fmtBB(legal.callAmount, game.bb)}
+            {legal.callAmount >= game.players[0].stack ? '（全下）' : ''}
+          </button>
+        )}
+        {legal.canRaise && (
+          <button className="raise" onClick={() => act({ type: 'raise', to })}>
+            {allIn ? '全下' : isBet ? '下注' : '加注到'} {fmtBB(to, game.bb)}
+          </button>
+        )}
+      </div>
+      {legal.canRaise && (
+        <div className="sizing">
+          {presets.map(([label, v]) => (
+            <button key={label} className="preset" onClick={() => setTo(clamp(v))}>{label}</button>
+          ))}
+          <button className="preset" onClick={() => setTo(legal.maxTo)}>全下</button>
+          <input
+            type="range"
+            min={legal.minTo}
+            max={legal.maxTo}
+            step={game.sb}
+            value={to}
+            onChange={(e) => setTo(Number(e.target.value))}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Hints({ game }: { game: GameState }) {
+  const hero = game.players[0];
+  const opponents = game.players.filter((p) => !p.folded && p.seat !== 0).length;
+  const boardKey = game.board.join(',');
+  const equity = useMemo(
+    () => equityVsRandom(hero.hole, game.board, Math.max(1, opponents), 2000),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [game.handNo, boardKey, opponents],
+  );
+  const pos = positionName(0, game.button);
+  const label = handLabel(hero.hole[0], hero.hole[1]);
+  const pct = preflopPercentile(hero.hole[0], hero.hole[1]);
+  const legal = game.toAct === 0 ? legalActions(game) : null;
+  const pot = potSize(game);
+  const preRaises = game.actions.filter((a) => a.street === 'preflop' && (a.type === 'raise' || a.type === 'bet')).length;
+
+  return (
+    <div className="panel hints">
+      <h3>提示</h3>
+      <div className="hint-row"><span>你的位置</span><b>{pos}</b></div>
+      <div className="hint-row"><span>起手牌</span><b>{label}（前 {(pct * 100).toFixed(0)}%）</b></div>
+      {game.street === 'preflop' && preRaises === 0 && pos !== 'BB' && (
+        <div className="hint-note">
+          {pos} 位置标准开局范围约为前 {(OPEN_RANGE[pos] * 100).toFixed(0)}% 的手牌，
+          这手牌{pct <= OPEN_RANGE[pos] ? <b className="pos">在范围内，可以加注开池</b> : <b className="neg">在范围外，通常弃牌</b>}。
+        </div>
+      )}
+      {game.street === 'preflop' && preRaises === 1 && (
+        <div className="hint-note">
+          面对一次加注：前 ~5% 的强牌（如 QQ+、AK）可以 3bet，前 ~12% 可以考虑跟注
+          {pos === 'BB' ? '（大盲位价格好，可以再宽一些）' : ''}，其余一般弃牌。
+        </div>
+      )}
+      <div className="hint-row">
+        <span>胜率（对 {opponents} 个随机手牌）</span>
+        <b>{(equity * 100).toFixed(1)}%</b>
+      </div>
+      {legal && legal.callAmount > 0 && (
+        <>
+          <div className="hint-row">
+            <span>底池赔率（需要的胜率）</span>
+            <b>{((legal.callAmount / (pot + legal.callAmount)) * 100).toFixed(1)}%</b>
+          </div>
+          <div className="hint-note">
+            跟注 {fmtBB(legal.callAmount, game.bb)} 去赢 {fmtBB(pot, game.bb)}。
+            胜率高于底池赔率时跟注才长期赚钱。注意：对手下注时手牌通常比随机牌强，实际胜率会更低。
+          </div>
+        </>
+      )}
+      <div className="hint-foot">胜率是对随机手牌的模拟结果，不是 GTO 解。GTO 范围表会在后续版本加入。</div>
+    </div>
+  );
+}
+
+function HandLog({ game }: { game: GameState | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: ref.current.scrollHeight });
+  }, [game?.actions.length, game?.result]);
+  if (!game) return <div className="panel log"><h3>本手记录</h3><div className="muted">点击「开始发牌」开始游戏</div></div>;
+  let street = '';
+  return (
+    <div className="panel log" ref={ref}>
+      <h3>第 {game.handNo} 手</h3>
+      {game.actions.map((a, i) => {
+        const header = a.street !== street;
+        street = a.street;
+        const boardN = { preflop: 0, flop: 3, turn: 4, river: 5 }[a.street];
+        return (
+          <div key={i}>
+            {header && (
+              <div className="log-street">
+                {STREET_NAMES_ZH[a.street]}
+                {boardN > 0 && <span className="log-board">{game.board.slice(0, boardN).map((c) => <CardView key={c} card={c} small />)}</span>}
+              </div>
+            )}
+            <div className="log-line">
+              <span className="log-name">{game.players[a.seat].name}</span> {describeAction(a, game.bb)}
+            </div>
+          </div>
+        );
+      })}
+      {game.result && (
+        <div className="log-result">
+          {game.result.net.map((n, i) => (n !== 0 ? <div key={i}>{game.players[i].name}：<b className={n > 0 ? 'pos' : 'neg'}>{fmtSigned(n, game.bb)}</b></div> : null))}
+        </div>
+      )}
+    </div>
+  );
+}

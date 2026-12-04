@@ -1,0 +1,218 @@
+import { useMemo, useRef, useState } from 'react';
+import { BOT_PROFILES, BotStyle } from '../ai/bot';
+import { STREET_NAMES_ZH } from '../engine/game';
+import {
+  buildReplay, clearHands, deleteHand, exportHands, HandRecord, heroStats, importHands, loadHands, updateNote,
+} from '../storage';
+import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
+
+export default function History({ version, onChange }: { version: number; onChange: () => void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hands = useMemo(() => loadHands(), [version]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'showdown' | 'noted'>('all');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const stats = useMemo(() => heroStats(hands), [hands]);
+  const open = hands.find((h) => h.id === openId);
+
+  const shown = hands
+    .filter((h) => {
+      const n = h.net[h.heroSeat];
+      if (filter === 'won') return n > 0;
+      if (filter === 'lost') return n < 0;
+      if (filter === 'showdown') return h.showdown && !h.actions.some((a) => a.seat === h.heroSeat && a.type === 'fold');
+      if (filter === 'noted') return !!h.note;
+      return true;
+    })
+    .slice()
+    .reverse();
+
+  const doExport = () => {
+    const blob = new Blob([exportHands()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `poker-hands-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const doImport = async (f: File) => {
+    try {
+      const n = importHands(await f.text());
+      alert(`导入成功：新增 ${n} 手牌`);
+      onChange();
+    } catch (e) {
+      alert('导入失败：' + (e as Error).message);
+    }
+  };
+
+  if (open) {
+    return <Replay hand={open} onBack={() => setOpenId(null)} onChange={onChange} />;
+  }
+
+  const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
+  return (
+    <div className="history">
+      <div className="stats">
+        <Stat label="总手数" value={String(stats.hands)} />
+        <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />
+        <Stat label="BB/100 手" value={stats.bbPer100.toFixed(1)} tone={stats.bbPer100 >= 0 ? 'pos' : 'neg'} />
+        <Stat label="VPIP 入池率" value={pct(stats.vpip)} hint="主动往底池放钱的比例，6 人桌常见 22–28%" />
+        <Stat label="PFR 翻前加注" value={pct(stats.pfr)} hint="翻前加注的比例，一般比 VPIP 低 3–6 个点" />
+        <Stat label="3Bet" value={pct(stats.threeBet)} hint="面对一次加注时再加注的比例，常见 6–10%" />
+        <Stat label="WTSD 摊牌率" value={pct(stats.wtsd)} hint="看到翻牌后打到摊牌的比例，常见 25–32%" />
+        <Stat label="W$SD 摊牌胜率" value={pct(stats.wsd)} hint="摊牌时赢的比例，50% 以上比较健康" />
+      </div>
+
+      {stats.hands > 0 && (
+        <div className="by-pos">
+          {['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((p) => {
+            const d = stats.byPosition[p];
+            return (
+              <div key={p} className="by-pos-cell">
+                <div className="pos">{p}</div>
+                <div className={d && d.netBB >= 0 ? 'pos' : 'neg'}>{d ? `${d.netBB >= 0 ? '+' : ''}${d.netBB.toFixed(1)}BB` : '—'}</div>
+                <div className="muted">{d?.hands ?? 0} 手</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="toolbar">
+        <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          <option value="all">全部</option>
+          <option value="won">赢的</option>
+          <option value="lost">输的</option>
+          <option value="showdown">我摊牌的</option>
+          <option value="noted">有备注的</option>
+        </select>
+        <button onClick={doExport} disabled={!hands.length}>导出</button>
+        <button onClick={() => fileRef.current?.click()}>导入</button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+        <button
+          className="danger"
+          disabled={!hands.length}
+          onClick={() => {
+            if (confirm('确定删除全部手牌记录？建议先导出备份。')) { clearHands(); onChange(); }
+          }}
+        >
+          清空
+        </button>
+      </div>
+
+      {!shown.length ? (
+        <div className="muted empty-list">还没有手牌记录。去「牌桌」打几手，每手牌都会自动保存到这里。</div>
+      ) : (
+        <table className="hand-list">
+          <thead>
+            <tr><th>时间</th><th>位置</th><th>手牌</th><th>公共牌</th><th>结果</th><th></th></tr>
+          </thead>
+          <tbody>
+            {shown.slice(0, 500).map((h) => {
+              const hero = h.players[h.heroSeat];
+              const n = h.net[h.heroSeat];
+              return (
+                <tr key={h.id} onClick={() => setOpenId(h.id)}>
+                  <td className="muted">{new Date(h.time).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td>{hero.position}</td>
+                  <td><div className="cards-cell">{hero.hole.map((c) => <CardView key={c} card={c} small />)}</div></td>
+                  <td><div className="cards-cell">{h.board.map((c) => <CardView key={c} card={c} small />)}</div></td>
+                  <td className={n > 0 ? 'pos' : n < 0 ? 'neg' : 'muted'}>{fmtSigned(n, h.bb)}</td>
+                  <td className="muted">{h.note ? '📝' : ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone, hint }: { label: string; value: string; tone?: string; hint?: string }) {
+  return (
+    <div className="stat" title={hint}>
+      <div className="stat-label">{label}</div>
+      <div className={`stat-value ${tone ?? ''}`}>{value}</div>
+      {hint && <div className="stat-hint">{hint}</div>}
+    </div>
+  );
+}
+
+function Replay({ hand, onBack, onChange }: { hand: HandRecord; onBack: () => void; onChange: () => void }) {
+  const steps = useMemo(() => buildReplay(hand), [hand]);
+  const [i, setI] = useState(0);
+  const [note, setNote] = useState(hand.note ?? '');
+  const step = steps[i];
+  const isEnd = step.street === 'result';
+  const bb = hand.bb;
+
+  const seats: SeatView[] = hand.players.map((p) => {
+    const a = step.action?.seat === p.seat ? step.action : undefined;
+    const shown = hand.shown[p.seat];
+    const winner = isEnd && hand.pots.some((pot) => pot.winners.includes(p.seat));
+    return {
+      name: p.name,
+      tag: p.style === 'hero' ? undefined : BOT_PROFILES[p.style as BotStyle]?.label,
+      stack: fmtBB(step.stacks[p.seat], bb),
+      cards: p.hole,
+      faceUp: p.seat === hand.heroSeat || (isEnd && !!shown),
+      folded: step.folded[p.seat],
+      bet: step.bets[p.seat] > 0 ? fmtBB(step.bets[p.seat], bb) : undefined,
+      position: p.position,
+      isButton: hand.button === p.seat,
+      acting: !!a,
+      winner,
+      actionText: isEnd ? (hand.net[p.seat] !== 0 ? fmtSigned(hand.net[p.seat], bb) : undefined) : a ? describeAction(a, bb) : undefined,
+      handName: isEnd ? shown?.name : undefined,
+      bestCards: shown?.best,
+      isHero: p.seat === hand.heroSeat,
+    };
+  });
+  const potNow = step.pot + step.bets.reduce((x, y) => x + y, 0);
+  const totalPot = hand.pots.reduce((x, p) => x + p.amount, 0);
+
+  return (
+    <div className="replay">
+      <div className="toolbar">
+        <button onClick={onBack}>← 返回列表</button>
+        <span className="muted">{new Date(hand.time).toLocaleString('zh-CN')}</span>
+        <span>结果：<b className={hand.net[hand.heroSeat] >= 0 ? 'pos' : 'neg'}>{fmtSigned(hand.net[hand.heroSeat], bb)}</b></span>
+        <button
+          className="danger"
+          onClick={() => {
+            if (confirm('删除这手牌？')) { deleteHand(hand.id); onChange(); onBack(); }
+          }}
+        >
+          删除
+        </button>
+      </div>
+      <TableView
+        seats={seats}
+        board={hand.board.slice(0, step.boardCount)}
+        potText={`底池 ${fmtBB(isEnd ? totalPot : potNow, bb)}`}
+        center={
+          <div className="replay-step">
+            {isEnd ? '结算' : step.action ? `${STREET_NAMES_ZH[step.street as keyof typeof STREET_NAMES_ZH]}：${hand.players[step.action.seat].name} ${describeAction(step.action, bb)}` : STREET_NAMES_ZH[step.street as keyof typeof STREET_NAMES_ZH]}
+          </div>
+        }
+      />
+      <div className="replay-controls">
+        <button onClick={() => setI(0)} disabled={i === 0}>⏮</button>
+        <button onClick={() => setI(i - 1)} disabled={i === 0}>◀ 上一步</button>
+        <span className="muted">{i + 1} / {steps.length}</span>
+        <button className="primary" onClick={() => setI(i + 1)} disabled={i === steps.length - 1}>下一步 ▶</button>
+        <button onClick={() => setI(steps.length - 1)} disabled={i === steps.length - 1}>⏭</button>
+      </div>
+      <div className="panel">
+        <h3>备注 / 复盘</h3>
+        <textarea
+          value={note}
+          placeholder="这手牌哪里打得好或不好？比如：河牌应该弃牌，对手松凶但这条线很强…"
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => { updateNote(hand.id, note); onChange(); }}
+        />
+      </div>
+    </div>
+  );
+}
