@@ -1,5 +1,6 @@
 import { RANKS } from '../engine/cards';
 import { GameState, LoggedAction, positionName } from '../engine/game';
+import { CALL_BB, CALL_SB, PUSH } from './pushfold-data';
 
 /*
  * Simplified 6-max, 100bb cash-game preflop charts.
@@ -20,8 +21,12 @@ export const POSITIONS: Position[] = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 /** Full-ring (9-handed) positions, first to act first. */
 export const POSITIONS_9: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
-/** rfi9: full-ring opens; iso: facing one limper (live cash games); bvb: blind vs blind with SB limps. */
-export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso' | 'bvb';
+/**
+ * rfi9: full-ring opens; iso: facing one limper (live cash games); bvb: blind vs blind with SB limps;
+ * push: short-stack all-in or fold; callpush: calling an all-in from the blinds.
+ */
+export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso' | 'bvb' | 'push' | 'callpush';
+export const SHORT_KINDS: SpotKind[] = ['push', 'callpush'];
 export const LIVE_KINDS: SpotKind[] = ['rfi9', 'iso'];
 
 export interface Freq { raise: number; call: number; fold: number }
@@ -39,6 +44,9 @@ export interface Spot {
   note?: string;
   raise: Map<string, number>;
   call: Map<string, number>;
+  /** Short-stack charts: effective stack in BB and whether a 1BB big-blind ante is in play. */
+  stack?: number;
+  ante?: boolean;
 }
 
 const R = (ch: string) => {
@@ -314,7 +322,40 @@ function build(r: RawSpot): Spot {
     sizing: '4Bet 到约 2.2 倍；被后位 3Bet（你有位置）时可以略宽地 Call，被盲注 3Bet 时同样适用' };
 }
 
-export const SPOTS: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO, ...BVB].map(build);
+// ---------------- Short stacks (push / fold) ----------------
+
+/** Stack depths shown as charts. */
+export const PUSH_STACKS = [5, 8, 10, 12, 15, 20];
+/** Pushers by full-ring name and the number of players behind them. The 6-max UTG is the LJ here. */
+export const PUSHERS: [Position, number][] = [['UTG', 8], ['UTG+1', 7], ['UTG+2', 6], ['LJ', 5], ['HJ', 4], ['CO', 3], ['BTN', 2], ['SB', 1]];
+export const behindOf = (p: Position) => PUSHERS.find(([x]) => x === p)![1];
+
+const fromThresholds = (code: string, stack: number) =>
+  new Map(ALL_HANDS.filter((_, i) => parseInt(code[i], 36) >= stack).map((h) => [h, 1] as [string, number]));
+
+function shortSpots(): Spot[] {
+  const out: Spot[] = [];
+  for (const ante of [false, true]) for (const stack of PUSH_STACKS) {
+    const a = ante ? 'a' : '';
+    const tag = `${stack}BB${ante ? '，有前注' : ''}`;
+    const common = { stack, ante, call: new Map<string, number>(), callLabel: 'Call' };
+    for (const [hero, k] of PUSHERS) {
+      out.push({ ...common, id: `push-${hero}-${stack}${a}`, kind: 'push', hero, title: `${hero} 全下或弃牌（${tag}）`,
+        raiseLabel: 'All-in', sizing: '直接全下（All-in），不要小加注',
+        note: hero === 'LJ' ? '6 人桌的 UTG 后面有 5 个人，用这张表。' : undefined,
+        raise: fromThresholds(PUSH[`${k}${a}`], stack) });
+      for (const [caller, table] of [['SB', CALL_SB], ['BB', CALL_BB]] as const) {
+        if (caller === 'SB' && k < 2) continue;
+        out.push({ ...common, id: `cp-${caller}-${hero}-${stack}${a}`, kind: 'callpush', hero: caller, villain: hero,
+          title: `${caller} 面对 ${hero} 全下（${tag}）`, raiseLabel: 'Call', sizing: '跟注全下：没有别的选择，只有 Call 或 Fold',
+          raise: fromThresholds(table[`${k}${a}`], stack) });
+      }
+    }
+  }
+  return out;
+}
+
+export const SPOTS: Spot[] = [...[...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO, ...BVB].map(build), ...shortSpots()];
 /** A chart range written back out in range syntax. */
 export function rangeText(m: Map<string, number>): string {
   return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
@@ -348,7 +389,9 @@ export function spotFor(c: PreflopCtx): SpotLookup {
   const pre = c.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
   const raises = pre.filter((a) => a.type === 'raise' || a.type === 'bet');
   const stackBB = c.stackStart / g.bb;
-  const deep = Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
+  const deep = stackBB <= 22
+    ? `你的筹码只有约 ${stackBB.toFixed(0)}BB，这时更该看「短筹码」里的全下或弃牌表，不要按 100BB 的表小加注。`
+    : Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
   const fullNote = full ? '这手是满桌，这里借用 6 人桌的表：前位的范围比 6 人桌更紧，你继续的范围也应该紧一些。' : undefined;
   const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' ') || undefined;
 

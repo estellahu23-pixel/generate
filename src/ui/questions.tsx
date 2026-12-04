@@ -69,6 +69,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
   const onKey = useCallback((k: string) => {
     if (k === 'f') submit('fold');
     else if (k === 'c' && spot.call.size > 0) submit('call');
+    else if (k === 'c' && spot.kind === 'callpush') submit('raise');
     else if (k === 'r') submit('raise');
   }, [submit, spot]);
   useKeys(!!answer, onKey, onNext);
@@ -83,7 +84,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
     <section className="panel drill-card">
       <div className="drill-meta">
         <span className="drill-tag">{tag}{spot.title}</span>
-        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : spot.kind === 'bvb' ? '盲注对抗 · 100BB' : '6 人桌 · 100BB'}</span>
+        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : spot.kind === 'bvb' ? '盲注对抗 · 100BB' : spot.stack ? `短筹码 · ${spot.stack}BB${spot.ante ? ' · 有前注' : ''}` : '6 人桌 · 100BB'}</span>
       </div>
       <p className="drill-situation">{situation(spot)}</p>
       <div className="drill-hand">
@@ -96,7 +97,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
         {spot.call.size > 0 && (
           <button className={btnClass('call', 'call')} onClick={() => submit('call')} disabled={!!answer}>{spot.callLabel} <kbd>C</kbd></button>
         )}
-        <button className={btnClass('raise', 'raise')} onClick={() => submit('raise')} disabled={!!answer}>{spot.raiseLabel} <kbd>R</kbd></button>
+        <button className={btnClass('raise', 'raise')} onClick={() => submit('raise')} disabled={!!answer}>{spot.raiseLabel} <kbd>{spot.kind === 'callpush' ? 'C' : 'R'}</kbd></button>
       </div>
 
       {answer && verdict && (
@@ -162,15 +163,16 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
   const submit = useCallback((i: number) => {
     if (picked !== null) return;
     setPicked(i);
-    onAnswer(i === q.answer, i);
-  }, [picked, q.answer, onAnswer]);
+    onAnswer(i === q.answer || !!q.accept?.includes(i), i);
+  }, [picked, q.answer, q.accept, onAnswer]);
   const onKey = useCallback((k: string) => {
     const n = Number(k);
     if (n >= 1 && n <= q.options.length) submit(n - 1);
   }, [submit, q.options.length]);
   useKeys(picked !== null, onKey, onNext);
 
-  const ok = picked !== null && picked === q.answer;
+  const ok = picked !== null && (picked === q.answer || !!q.accept?.includes(picked));
+  const close = ok && picked !== q.answer;
   const meta = PTYPES.find((t) => t.type === q.type)!;
   const sd = q.shown;
 
@@ -192,14 +194,14 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
       {q.pot !== undefined && (
         <div className="pf-money">
           <div><span>底池</span><b>{q.pot}BB</b></div>
-          <div><span>{q.type === 'bluff' ? '你下注' : '对手下注'}</span><b>{q.bet}BB</b></div>
+          {q.bet !== undefined && <div><span>{q.type === 'bluff' ? '你下注' : '对手下注'}</span><b>{q.bet}BB</b></div>}
         </div>
       )}
 
       <div className={`pf-options n${q.options.length}`}>
         {q.options.map((o, i) => (
           <button key={o} disabled={picked !== null}
-            className={['pf-option', picked === i && 'picked', picked !== null && i === q.answer && 'is-best'].filter(Boolean).join(' ')}
+            className={['pf-option', picked === i && 'picked', picked !== null && i === q.answer && 'is-best', picked !== null && i !== q.answer && q.accept?.includes(i) && 'is-mixed'].filter(Boolean).join(' ')}
             onClick={() => submit(i)}>
             <kbd>{i + 1}</kbd>{o}
           </button>
@@ -210,7 +212,7 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
         <div className={`drill-result ${ok ? 'correct' : 'wrong'}`} role="status">
           <div className="drill-verdict">
             <span className="verdict-mark" aria-hidden="true">{ok ? '✓' : '×'}</span>
-            {ok ? '正确' : `不对，答案是 ${q.options[q.answer]}`}
+            {close ? `可以，和最好的 ${q.options[q.answer]} 差不多` : ok ? '正确' : `不对，答案是 ${q.options[q.answer]}`}
           </div>
           {q.formula && <div className="pf-formula">{q.formula}</div>}
           <p className="drill-explain">{q.explain}{ok ? '' : ' 已加入复习。'}</p>

@@ -158,6 +158,7 @@ See the `:root` block in `src/styles.css`. Fonts live in `node_modules/@fontsour
   - the CJK text uses the platform font, not the brand faces
 
 ## Changelog
+- 2026-12-04: added the short-stack charts (a third kind group, with stack and ante chip rows) and the river sizing drill. Postflop questions can now accept a near-best answer, shown with the mixed ring, and the five-option grid stacks Check full width on phones.
 - 2026-12-04: added the blind-vs-blind charts (SB limp strategy, BB facing an SB limp) as a fourth kind in the 6 人桌 group.
 - 2026-12-04: added the live cash preflop charts (9-handed Open and facing limps). The range page now groups chart kinds as 6 人桌 and 线下现金局, each with its own segmented control, and live charts carry an adjustments panel in the side column. Answer buttons read the spot's own labels (Iso Raise, 跟着 Limp, Check, 补齐).
 - 2026-12-04: the sync dialog now shows record counts for this device and for the server, pulls when the window gets focus, and warns before joining with a code that has no data on the server (usually a one-letter typo).

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Drill from './Drill';
 import { WhyList } from './questions';
 import { whyLines } from '../gto/explain';
-import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
+import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, PUSH_STACKS, SHORT_KINDS, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 /** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
 export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
@@ -10,6 +10,7 @@ export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
 const KIND_GROUPS: { label: string; kinds: [SpotKind, string][] }[] = [
   { label: '6 人桌', kinds: [['rfi', 'Open 开池'], ['vsOpen', '面对 Open'], ['vs3bet', '面对 3Bet'], ['bvb', '盲注对抗']] },
   { label: '线下现金局', kinds: [['rfi9', '9 人桌 Open'], ['iso', '面对 Limp']] },
+  { label: '短筹码', kinds: [['push', '全下或弃牌'], ['callpush', '面对全下']] },
 ];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -86,10 +87,17 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
   const totals = useMemo(() => spotTotals(spot), [spot]);
   const sameKind = SPOTS.filter((s) => s.kind === spot.kind);
   const heroes = [...new Set(sameKind.map((s) => s.hero))];
-  const villains = spot.kind === 'vsOpen' ? sameKind.filter((s) => s.hero === spot.hero).map((s) => s.villain!) : [];
+  const villains = spot.kind === 'vsOpen' || spot.kind === 'callpush'
+    ? [...new Set(sameKind.filter((s) => s.hero === spot.hero).map((s) => s.villain!))] : [];
+  const short = spot.stack !== undefined;
 
-  const pick = (kind: SpotKind, hero?: Position, villain?: Position) => {
-    const list = SPOTS.filter((s) => s.kind === kind);
+  /** Switch chart, keeping whatever of the current choice still applies (position, opener, stack, ante). */
+  const pick = (kind: SpotKind, hero?: Position, villain?: Position, stack = spot.stack, ante = spot.ante) => {
+    let list = SPOTS.filter((s) => s.kind === kind);
+    if (list[0].stack !== undefined) {
+      const st = stack ?? 10;
+      list = list.filter((s) => s.stack === st && !!s.ante === !!ante);
+    }
     const h = hero && list.some((s) => s.hero === hero) ? hero : list[0].hero;
     const byHero = list.filter((s) => s.hero === h);
     const s = byHero.find((x) => x.villain === villain) ?? byHero[byHero.length - 1];
@@ -147,15 +155,35 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
               ))}
             </div>
           </div>
-          {spot.kind === 'vsOpen' && (
+          {villains.length > 0 && (
             <div className="picker">
-              <span className="picker-label">谁 Open</span>
+              <span className="picker-label">{spot.kind === 'callpush' ? '谁全下' : '谁 Open'}</span>
               <div className="chips">
                 {villains.map((p) => (
-                  <button key={p} className={`chip ${p === spot.villain ? 'active' : ''}`} aria-pressed={p === spot.villain} onClick={() => pick('vsOpen', spot.hero, p)}>{p}</button>
+                  <button key={p} className={`chip ${p === spot.villain ? 'active' : ''}`} aria-pressed={p === spot.villain} onClick={() => pick(spot.kind, spot.hero, p)}>{p}</button>
                 ))}
               </div>
             </div>
+          )}
+          {short && (
+            <>
+              <div className="picker">
+                <span className="picker-label">有效筹码</span>
+                <div className="chips">
+                  {PUSH_STACKS.map((b) => (
+                    <button key={b} className={`chip ${b === spot.stack ? 'active' : ''}`} aria-pressed={b === spot.stack} onClick={() => pick(spot.kind, spot.hero, spot.villain, b)}>{b}BB</button>
+                  ))}
+                </div>
+              </div>
+              <div className="picker">
+                <span className="picker-label">前注</span>
+                <div className="chips">
+                  {([[false, '没有（现金局）'], [true, '有 BB 前注（锦标赛）']] as const).map(([a, l]) => (
+                    <button key={l} className={`chip ${!!spot.ante === a ? 'active' : ''}`} aria-pressed={!!spot.ante === a} onClick={() => pick(spot.kind, spot.hero, spot.villain, spot.stack, a)}>{l}</button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -199,14 +227,35 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
             <h3>怎么看这张表</h3>
             <ul>
               <li>右上半区是同花（s），左下半区是不同花（o），对角线是对子。</li>
-              <li>深蓝 = {spot.raiseLabel}，浅蓝 = {spot.callLabel}，灰色 = Fold。一格里有两种颜色，就是<b>混合策略</b>：同一手牌按比例有时这样打、有时那样打。</li>
-              <li>刚开始学，可以把混合的手牌简化成占比更大的那个动作，损失很小。</li>
+              {short ? (
+                <li>深蓝 = {spot.raiseLabel}，灰色 = Fold。点一手牌可以看到它全下（或跟注）的期望值是怎么算出来的。</li>
+              ) : (
+                <>
+                  <li>深蓝 = {spot.raiseLabel}，浅蓝 = {spot.callLabel}，灰色 = Fold。一格里有两种颜色，就是<b>混合策略</b>：同一手牌按比例有时这样打、有时那样打。</li>
+                  <li>刚开始学，可以把混合的手牌简化成占比更大的那个动作，损失很小。</li>
+                </>
+              )}
               {spot.kind === 'bvb' && <li>盲注对抗只剩 SB 和 BB 两个人，所以 6 人桌和 9 人桌、线上和线下都用同一张表。</li>}
-              {LIVE_KINDS.includes(spot.kind)
+              {short
+                ? <li>这些表是用纳什均衡（Nash）算出来的：所有人筹码一样、按筹码计算（不考虑锦标赛奖金分配），只考虑第一个跟注的人。</li>
+                : LIVE_KINDS.includes(spot.kind)
                 ? <li>线下表按 100BB、对手偏松偏被动来调整，不是 Solver 解；目的是在线下牌桌上好用、好记。</li>
                 : <li>这些是{spot.kind === 'bvb' ? '' : ' 6 人桌、'}100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>}
             </ul>
           </section>
+          {SHORT_KINDS.includes(spot.kind) && (
+            <section className="panel range-help">
+              <h3>短筹码怎么用</h3>
+              <ul>
+                <li><b>什么时候用</b>：你（或对手）的筹码只剩 20BB 以下时。按你和对手里<b>较少</b>的那个筹码看表。</li>
+                <li><b>位置</b>：按满桌叫法，6 人桌的 UTG 看 LJ 这张；人越少，前面的位置越接近 BTN。</li>
+                <li><b>前注</b>：锦标赛中后期一般有 BB 前注，底池更大，全下和跟注都更宽。</li>
+                <li><b>别太紧</b>：10BB 时 SB 全下超过一半的牌。等好牌的代价是盲注一圈圈被吃掉，最后只能用更少的筹码全下。</li>
+                <li><b>锦标赛快进钱圈时</b>：输掉会出局，跟注要比表更紧；全下可以基本照表。</li>
+                <li><b>不在盲注位、面对全下</b>：跟注范围比 SB 那张表还要再紧一点。</li>
+              </ul>
+            </section>
+          )}
           {LIVE_KINDS.includes(spot.kind) && (
             <section className="panel range-help">
               <h3>线下现金局的调整</h3>

@@ -782,13 +782,15 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .pf-money b { font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 600; line-height: 1.1; }
 .pf-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
 .pf-options.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pf-options.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pf-options.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pf-option { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: var(--s2); font-weight: 600; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 .pf-option kbd { font-size: 12px; }
 .pf-option:disabled { opacity: 0.45; cursor: default; }
-.pf-option.picked:disabled, .pf-option.is-best:disabled { opacity: 1; }
+.pf-option.picked:disabled, .pf-option.is-best:disabled, .pf-option.is-mixed:disabled { opacity: 1; }
 .pf-option.is-best { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--success); }
-.pf-option.picked:not(.is-best) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--error); }
+.pf-option.is-mixed { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--border-strong); }
+.pf-option.picked:not(.is-best):not(.is-mixed) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--error); }
 .pf-formula { font-variant-numeric: tabular-nums; font-weight: 600; background: var(--surface-2); border-radius: var(--r-sm); padding: var(--s2) var(--s3); font-size: var(--fs-sm); }
 .pf-shown { display: grid; gap: var(--s1); margin-bottom: var(--s4); font-size: var(--fs-sm); }
 .pf-shown > div { display: grid; grid-template-columns: 56px 1fr; gap: var(--s3); align-items: baseline; }
@@ -813,6 +815,8 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
   .pf-cards .card .rank { font-size: 1.4rem; }
   .pf-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-options.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf-options.n5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-options.n5 .pf-option:first-child { grid-column: 1 / -1; }
   .pf-option kbd { display: none; }
   .postflop .drill-controls .picker { width: 100%; }
 }

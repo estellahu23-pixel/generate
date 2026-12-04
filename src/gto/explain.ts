@@ -1,5 +1,6 @@
 import { RANKS } from '../engine/cards';
-import { freqOf, Freq, Spot, spotTotals } from './ranges';
+import { callEV, pushEV } from './pushfold';
+import { behindOf, freqOf, Freq, Spot, spotTotals } from './ranges';
 
 /*
  * Plain-language reasons behind a chart decision. Three angles, all derived from the chart itself
@@ -121,7 +122,7 @@ function contextLine(spot: Spot): string {
 
 /** Extra line on raise vs call when both are in play. */
 function raiseCallLine(spot: Spot, hand: string): string | null {
-  if (spot.kind === 'rfi' || spot.kind === 'rfi9') return null;
+  if (spot.kind === 'rfi' || spot.kind === 'rfi9' || spot.kind === 'push' || spot.kind === 'callpush') return null;
   const f = freqOf(spot, hand);
   if (spot.kind === 'bvb') {
     const { hi, lo, pair } = parseHand(hand);
@@ -151,7 +152,38 @@ function raiseCallLine(spot: Spot, hand: string): string | null {
   return null;
 }
 
+/** "Pushing earns 0.4BB more than folding, on average", or the reverse. */
+const diffLine = (d: number, act: string) => Math.abs(d) < 0.05
+  ? `${act}和弃牌差不多，两种都可以。`
+  : `平均每次${act}比弃牌${d > 0 ? '多赚' : '多亏'} ${Math.abs(d).toFixed(1)}BB，所以${d > 0 ? `该${act}` : '该弃牌'}。`;
+
+/** The numbers behind a short-stack decision for this exact hand. */
+function shortLines(spot: Spot, hand: string): string[] {
+  const t = spotTotals(spot);
+  const ante = spot.ante ? '（盲注加前注）' : '（盲注）';
+  if (spot.kind === 'push') {
+    const e = pushEV(spot, hand);
+    const k = behindOf(spot.hero);
+    const evLine = `全下：约 ${pct(e.foldAll)} 的情况大家都弃牌，你直接赢 ${e.steal.toFixed(1)}BB${ante}；被跟注时你的胜率约 ${pct(e.eqCalled)}。${diffLine(e.push - e.fold, '全下')}`;
+    const ctx = `筹码只有 ${spot.stack}BB 时，Open 小加注后被 3Bet 只能弃掉，太亏；直接全下让对手只能用强牌跟注，你还能靠弃牌赢下底池。${spot.hero} 后面还有 ${k} 个人，这张表全下约 ${pct(t.raise)} 的牌。`;
+    const tight = e.push > e.fold && e.eqCalled < 0.5 && e.foldAll < 0.25
+      ? `筹码这么短，几乎总会有人跟注；但底池里已经有盲注${spot.ante ? '和前注' : ''}，你被跟时还有 ${pct(e.eqCalled)} 胜率，赔率够了。再等下去盲注一过，筹码只会更少。`
+      : e.push > e.fold && e.eqCalled < 0.5
+      ? '被跟注时你多半落后，但这不重要：大家弃牌的次数够多，加起来全下仍然赚。很多人在这里太紧，等好牌等到盲注被吃光。'
+      : e.push > e.fold ? '这手牌被跟注时也不怕，全下稳赚。' : '这手牌被跟注时太吃亏，后面跟注的人也多，弃牌等更好的机会。';
+    return [familyLine(spot, hand), evLine, tight, ctx].filter((x): x is string => !!x);
+  }
+  const e = callEV(spot, hand);
+  const evLine = `跟注需要胜率约 ${pct(e.needed)}（底池赔率）。${spot.villain} 在 ${spot.stack}BB 时全下的范围约占 ${pct(e.pushShare)} 的牌，${hand} 对这个范围的胜率约 ${pct(e.eq)}。${diffLine(e.call - e.fold, '跟注')}`;
+  const ctx = `对手全下的范围比大多数人想的宽：${spot.villain} 在这个筹码量下全下约 ${pct(e.pushShare)} 的牌，所以你不需要等 AA、KK 才跟。这张表跟注约 ${pct(t.raise)} 的牌。`;
+  const why = e.call > e.fold
+    ? (e.eq < 0.5 ? '胜率不到一半也该跟：你已经投了盲注，底池里还有别人的钱，赔率够了。' : '你对他的全下范围领先，直接跟。')
+    : '胜率达不到赔率要求，弃牌。';
+  return [familyLine(spot, hand), evLine, why, ctx].filter((x): x is string => !!x);
+}
+
 export function whyLines(spot: Spot, hand: string): string[] {
+  if (spot.kind === 'push' || spot.kind === 'callpush') return shortLines(spot, hand);
   // In the BB facing a limp nothing folds: the family edge and "usually fold this" lines don't apply.
   if ((spot.kind === 'iso' || spot.kind === 'bvb') && spot.hero === 'BB') return [raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
   return [familyLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);

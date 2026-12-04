@@ -1,5 +1,6 @@
 import { Card, freshDeck, rankOf, RANKS, shuffle, suitOf } from '../engine/cards';
 import { CATEGORY_NAMES, evaluate, HandCategory } from '../engine/evaluator';
+import { RIVER_POT, riverQuestion, SIZES as RIVER_SIZES, VILLAINS } from './river';
 import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor } from './board';
 
 /*
@@ -7,7 +8,7 @@ import { adviceLines, analyzeBoard, EQ_EDGE, MATCHUPS, Plan, PLAN_NAMES, planFor
  * Card questions are worked out with the hand evaluator; maths questions from the formulas.
  */
 
-export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board';
+export type PType = 'showdown' | 'nuts' | 'outs' | 'rule24' | 'potodds' | 'mdf' | 'bluff' | 'callfold' | 'board' | 'riversize';
 
 export const PTYPES: { type: PType; name: string; group: string; desc: string }[] = [
   { type: 'showdown', name: '谁赢', group: '读牌', desc: '比较两手牌在 River 的大小，注意踢脚和公共牌' },
@@ -19,6 +20,7 @@ export const PTYPES: { type: PType; name: string; group: string; desc: string }[
   { type: 'bluff', name: '诈唬比例', group: '算数', desc: 'River 下注里诈唬能占多少' },
   { type: 'callfold', name: '跟还是弃', group: '实战', desc: '听牌面对下注，用胜率对比赔率' },
   { type: 'board', name: '牌面优势', group: '实战', desc: '谁有范围优势、坚果优势，C-bet 怎么打' },
+  { type: 'riversize', name: '河牌下注尺寸', group: '实战', desc: '面对不同对手，River 该 Check 还是下多大' },
 ];
 
 export interface Outcard { card: Card; makes: string }
@@ -35,6 +37,8 @@ export interface PQuestion {
   bet?: number;
   options: string[];
   answer: number;
+  /** Other options that are nearly as good and count as correct. */
+  accept?: number[];
   explain: string;
   formula?: string;
   outs?: Outcard[];
@@ -357,7 +361,56 @@ function boardQ(rng: Rng): PQuestion {
   }
 }
 
-const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ };
+/** Which pair, in words, for a one-pair hand (or the category otherwise). */
+function madeHand(hero: Card[], board: Card[]): string {
+  const v = evaluate([...hero, ...board]);
+  if (v.category !== HandCategory.OnePair) return CAT_CN[v.category];
+  const br = [...new Set(board.map(rankOf))].sort((a, b) => b - a);
+  const pr = rankOf(v.best[0]);
+  const pocket = rankOf(hero[0]) === rankOf(hero[1]);
+  if (!hero.some((c) => rankOf(c) === pr)) return '公共牌上的一对（你只有高牌）';
+  if (pocket && pr > br[0]) return `超对（${RANKS[pr]}${RANKS[pr]}）`;
+  if (pocket) return pr > br[br.length - 1] ? `口袋对 ${RANKS[pr]}${RANKS[pr]}（中间）` : `口袋对 ${RANKS[pr]}${RANKS[pr]}（比公共牌都小）`;
+  const i = br.indexOf(pr);
+  return ['顶对', '第二对', '第三对', '第四对', '最小的对'][i] ?? '一对';
+}
+
+function riverSize(rng: Rng): PQuestion {
+  const r = riverQuestion(rng);
+  const v = VILLAINS[r.villain];
+  const res = r.results;
+  const best = res[r.best], chk = res[0];
+  const sign = (x: number) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
+  const options = res.map((x) => (x.f === 0 ? 'Check' : `${x.name}（${bb(x.bet)}）`));
+  const lines: string[] = [];
+  if (best.f === 0) {
+    const small = res[1];
+    lines.push(`下注的话，他跟注时你只能赢 ${pct(small.winWhenCalled)}（下 ${small.name}），会跟你的大多是比你好的牌，所以 Check 摊牌最好：你能赢他约 ${pct(r.beats)} 的范围。`);
+    if (r.villain === 'station') lines.push('跟注站几乎不弃牌，诈唬对他没用；拿中等牌就安心摊牌。');
+    if (r.villain === 'nit') lines.push('很紧的玩家只用比你好的牌跟注，下注只会被更好的牌跟。');
+  } else {
+    lines.push(`下 ${best.name} 时，他大约会用 ${pct(best.callShare)} 的范围跟注，被跟时你能赢 ${pct(best.winWhenCalled)}，比 Check 多赚 ${(best.ev - chk.ev).toFixed(1)}BB。`);
+    if (r.beats < 0.35) lines.push(`你的牌摊牌只能赢 ${pct(r.beats)}，但${v.name}面对这么大的下注会弃掉很多牌，诈唬反而赚。`);
+    else if (r.villain === 'station' && best.f >= 1) lines.push('跟注站下多大都跟，好牌就要下大：下小注等于白送他便宜摊牌。');
+    else if (r.villain === 'regular' && best.f < 1) lines.push('普通玩家面对大注会把更差的牌弃掉，下小一点能让更多更差的牌跟注。');
+    else if (best.f > 1) lines.push('你的牌很强，对手跟注的牌里你几乎都赢，下得越大赚得越多。');
+    if (r.beats >= 0.35 && r.beats < 0.85) lines.push(`这是「薄价值下注」（Thin Value）：你不是最大的牌，但他会跟注的牌里比你差的更多。打得紧的人在这里常常 Check，每次少赚约 ${(best.ev - chk.ev).toFixed(1)}BB。`);
+  }
+  return {
+    type: 'riversize',
+    prompt: `你在 BTN Open，BB 跟注；Flop 和 Turn 你都下注，BB 都跟了。River BB Check。对手是「${v.name}」：${v.desc}。你的牌是${madeHand(r.hero, r.board)}，怎么打？`,
+    hero: r.hero,
+    board: r.board,
+    pot: RIVER_POT,
+    options,
+    answer: r.best,
+    accept: r.ok,
+    formula: `期望收益（BB，按他的跟注习惯算）：${res.map((x, i) => `${RIVER_SIZES[i].name} ${sign(x.ev)}`).join(' · ')}`,
+    explain: lines.join(''),
+  };
+}
+
+const GEN: Record<PType, (rng: Rng) => PQuestion> = { showdown, nuts, outs: outsQ, rule24, potodds, mdf, bluff, callfold, board: boardQ, riversize: riverSize };
 
 export function nextPQuestion(types: PType[], rng: Rng = Math.random): PQuestion {
   return GEN[pick(types.length ? types : PTYPES.map((t) => t.type), rng)](rng);

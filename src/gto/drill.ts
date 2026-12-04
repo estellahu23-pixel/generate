@@ -71,7 +71,11 @@ export function nextQuestion(opts: DrillOptions, stats: DrillStats, prev?: Quest
       spot = SPOT_BY_ID.get(m.spotId)!;
       hand = m.hand;
     } else {
-      spot = spots[Math.floor(rng() * spots.length)];
+      // Pick the kind first so a kind with many charts (short stacks) doesn't crowd out the others.
+      const kinds = [...new Set(spots.map((s) => s.kind))];
+      const kind = kinds[Math.floor(rng() * kinds.length)];
+      const of = spots.filter((s) => s.kind === kind);
+      spot = of[Math.floor(rng() * of.length)];
       const pool = opts.pool === 'all' ? ALL_HANDS : edgeHands(spot);
       hand = weighted(pool.length ? pool : ALL_HANDS, combosOf, rng);
     }
@@ -151,6 +155,12 @@ export function weakSpots(s: DrillStats, minN = 5, limit = 3) {
 export function situation(spot: Spot): string {
   if (spot.kind === 'rfi') return `前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
   if (spot.kind === 'rfi9') return `9 人桌，前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
+  if (spot.kind === 'push') {
+    return `有效筹码 ${spot.stack}BB${spot.ante ? '，有 BB 前注（1BB）' : ''}。前面所有人都 Fold，轮到你在 ${spot.hero}：全下还是弃牌？`;
+  }
+  if (spot.kind === 'callpush') {
+    return `有效筹码 ${spot.stack}BB${spot.ante ? '，有 BB 前注（1BB）' : ''}。${spot.villain} 全下，中间的人都 Fold，轮到你在 ${spot.hero}：跟还是弃？`;
+  }
   if (spot.kind === 'bvb') {
     return spot.hero === 'BB'
       ? '前面所有人都 Fold，SB 补了 0.5BB（Limp），轮到你在 BB（可以免费 Check）。'
