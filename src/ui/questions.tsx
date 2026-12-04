@@ -47,7 +47,8 @@ function NextRow({ onNext, label, extra }: { onNext: () => void; label?: string;
 
 const VERDICT_TEXT: Record<Verdict, string> = { correct: '正确', mixed: '可以，但不是主要打法', wrong: '不对' };
 
-export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }: {
+export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag, learn }: {
+  learn?: ReactNode;
   q: Question;
   onAnswer: (v: Verdict, a: Answer) => void;
   onNext: () => void;
@@ -84,7 +85,7 @@ export function RangeQuestionCard({ q, onAnswer, onNext, nextLabel, extra, tag }
     <section className="panel drill-card">
       <div className="drill-meta">
         <span className="drill-tag">{tag}{spot.title}</span>
-        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : spot.kind === 'bvb' ? '盲注对抗 · 100BB' : spot.stack ? `短筹码 · ${spot.stack}BB${spot.ante ? ' · 有前注' : ''}` : '6 人桌 · 100BB'}</span>
+        <span className="muted">{spot.kind === 'rfi9' ? '9 人桌 · 100BB' : spot.kind === 'iso' ? '线下现金局 · 100BB' : spot.kind === 'bvb' ? '盲注对抗 · 100BB' : spot.stack ? `短筹码 · ${spot.stack}BB${spot.ante ? ' · 有前注' : ''}` : '6 人桌 · 100BB'}{learn && <> · {learn}</>}</span>
       </div>
       <p className="drill-situation">{situation(spot)}</p>
       <div className="drill-hand">

@@ -11,3 +11,17 @@ describe('postflop guide', () => {
     for (const c of GUIDE) expect(new Set(c.blocks.map((b) => b.h)).size, c.id).toBe(c.blocks.length);
   });
 });
+
+import { PRE_GUIDE, preChapterFor } from './preflop-guide';
+import { SPOT_BY_ID, SPOTS } from '../gto/ranges';
+
+describe('preflop guide', () => {
+  it('has a chapter for every chart kind and valid chart links', () => {
+    for (const k of new Set(SPOTS.map((s) => s.kind))) expect(preChapterFor(k), k).toBeTruthy();
+    for (const c of PRE_GUIDE) if (c.chart) expect(SPOT_BY_ID.has(c.chart), c.chart).toBe(true);
+  });
+  it('does not reuse ids from the postflop guide', () => {
+    const ids = [...PRE_GUIDE, ...GUIDE].map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

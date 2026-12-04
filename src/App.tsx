@@ -84,10 +84,10 @@ export default function App() {
         {tab === 'today' && <Today onGo={setTab} />}
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
         {tab === 'opponents' && <Opponents />}
-        {tab === 'ranges' && <Ranges focus={focus} />}
+        {tab === 'ranges' && <Ranges focus={focus} onLearn={openGuide} />}
         {tab === 'postflop' && <Postflop onLearn={openGuide} />}
         {tab === 'equity' && <Equity preset={equityPreset} />}
-        {tab === 'rules' && <Rules at={rulesAt} onPractice={openPostflop} />}
+        {tab === 'rules' && <Rules at={rulesAt} onPractice={openPostflop} onOpenRange={openRange} />}
       </main>
     </div>
   );

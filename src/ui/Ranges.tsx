@@ -5,7 +5,8 @@ import { whyLines } from '../gto/explain';
 import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, PUSH_STACKS, SHORT_KINDS, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 /** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
-export interface RangeFocus { spotId: string; hand?: string; drill?: boolean }
+/** practice: open the drill unlocked (the chart kinds to use were stored with focusDrillKinds). */
+export interface RangeFocus { spotId: string; hand?: string; drill?: boolean; practice?: boolean }
 
 const KIND_GROUPS: { label: string; kinds: [SpotKind, string][] }[] = [
   { label: '6 人桌', kinds: [['rfi', 'Open 开池'], ['vsOpen', '面对 Open'], ['vs3bet', '面对 3Bet'], ['bvb', '盲注对抗']] },
@@ -68,7 +69,7 @@ export function RangeGrid({ spot, hand, onPick, compact }: { spot: Spot; hand: s
   );
 }
 
-export default function Ranges({ focus }: { focus: RangeFocus | null }) {
+export default function Ranges({ focus, onLearn }: { focus: RangeFocus | null; onLearn: (id: string) => void }) {
   const [mode, setMode] = useState<'chart' | 'drill'>('chart');
   const [drillSpot, setDrillSpot] = useState<string | undefined>();
   const [spotId, setSpotId] = useState('rfi-UTG');
@@ -78,8 +79,8 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
     if (focus && SPOT_BY_ID.has(focus.spotId)) {
       setSpotId(focus.spotId);
       setHand(focus.hand ?? null);
-      if (focus.drill) setDrillSpot(focus.spotId);
-      setMode(focus.drill ? 'drill' : 'chart');
+      setDrillSpot(focus.drill ? focus.spotId : undefined);
+      setMode(focus.drill || focus.practice ? 'drill' : 'chart');
     }
   }, [focus]);
 
@@ -123,6 +124,7 @@ export default function Ranges({ focus }: { focus: RangeFocus | null }) {
           onUnlock={() => setDrillSpot(undefined)}
           onLock={setDrillSpot}
           onOpenChart={(id, h) => { setSpotId(id); setHand(h); setMode('chart'); }}
+          onLearn={onLearn}
         />
       </div>
     );

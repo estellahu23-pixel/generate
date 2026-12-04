@@ -6,6 +6,7 @@ import {
 import { SPOT_BY_ID, SpotKind } from '../gto/ranges';
 import { recordRange } from '../train/record';
 import { RangeGrid } from './Ranges';
+import { preChapterFor } from '../learn/preflop-guide';
 import { RangeQuestionCard } from './questions';
 
 const KINDS: [SpotKind, string][] = [
@@ -25,6 +26,11 @@ const POOLS: [Pool, string][] = [
 ];
 const OPTS_KEY = 'poker.drillOpts.v1';
 
+/** Open the drill on the next visit with only these chart kinds selected. */
+export function focusDrillKinds(kinds: DrillOptions['kinds']) {
+  localStorage.setItem(OPTS_KEY, JSON.stringify({ ...loadOpts(), kinds }));
+}
+
 function loadOpts(): Omit<DrillOptions, 'spotId'> {
   try {
     const o = JSON.parse(localStorage.getItem(OPTS_KEY) || 'null');
@@ -35,7 +41,8 @@ function loadOpts(): Omit<DrillOptions, 'spotId'> {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
+export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart, onLearn }: {
+  onLearn: (id: string) => void;
   lockedSpot?: string;
   onLock: (spotId: string) => void;
   onUnlock: () => void;
@@ -60,6 +67,7 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
   }, [optsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spot = SPOT_BY_ID.get(q.spotId)!;
+  const ch = preChapterFor(spot.kind);
   const missCount = stats.mistakes.length;
 
   const onAnswer = useCallback((v: Verdict) => {
@@ -135,7 +143,11 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart }: {
           q={q}
           onAnswer={onAnswer}
           onNext={next}
-          extra={<button className="link" onClick={() => onOpenChart(spot.id, q.hand)}>在范围表中查看</button>}
+          learn={ch && <button className="link" onClick={() => onLearn(ch.id)}>看不懂？先看讲解</button>}
+          extra={<>
+            <button className="link" onClick={() => onOpenChart(spot.id, q.hand)}>在范围表中查看</button>
+            {ch && <button className="link" onClick={() => onLearn(ch.id)}>讲解：{ch.title}</button>}
+          </>}
         />
 
         <aside className="drill-side">

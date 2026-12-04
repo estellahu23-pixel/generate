@@ -1,6 +1,10 @@
-import { useEffect } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { parseCards } from '../engine/cards';
 import { GLOSSARY, GUIDE, GuideBlock, GuideChapter } from '../learn/postflop-guide';
+import { PRE_GUIDE, PreChapter } from '../learn/preflop-guide';
+import { SPOT_BY_ID, SPOTS } from '../gto/ranges';
+import { focusDrillKinds } from './Drill';
+import type { RangeFocus } from './Ranges';
 import { PTYPES } from '../postflop/drills';
 import { CardView } from './common';
 import { focusPostflop } from './Postflop';
@@ -36,7 +40,11 @@ const TERMS: [string, string][] = [
 
 const BASICS: [string, string][] = [['r-rank', '牌型大小'], ['r-flow', '一手牌的流程'], ['r-terms', '常用术语'], ['r-tips', '新手建议']];
 
-export default function Rules({ at, onPractice }: { at: { id: string; n: number } | null; onPractice: () => void }) {
+export default function Rules({ at, onPractice, onOpenRange }: {
+  at: { id: string; n: number } | null;
+  onPractice: () => void;
+  onOpenRange: (f: RangeFocus) => void;
+}) {
   useEffect(() => {
     if (!at) return;
     // After the app's own scroll-to-top for the tab change.
@@ -50,6 +58,12 @@ export default function Rules({ at, onPractice }: { at: { id: string; n: number 
         <div className="rules-nav-group">
           <span className="picker-label">基础</span>
           <div className="rules-nav-links">{BASICS.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</div>
+        </div>
+        <div className="rules-nav-group">
+          <span className="picker-label">翻前基础</span>
+          <ol className="rules-nav-links">
+            {PRE_GUIDE.map((c) => <li key={c.id}><a href={`#${c.id}`}>{c.title}</a></li>)}
+          </ol>
         </div>
         <div className="rules-nav-group">
           <span className="picker-label">翻后基础</span>
@@ -104,13 +118,23 @@ export default function Rules({ at, onPractice }: { at: { id: string; n: number 
       <section className="panel" id="r-tips">
         <h2>新手建议</h2>
         <ul>
-          <li>位置越靠前，玩的牌越少。UTG 只玩约 15% 的手牌，BTN 可以玩到 40% 以上。</li>
+          <li>位置越靠前，玩的牌越少。UTG 只开约 18% 的手牌，BTN 可以玩到 40% 以上。</li>
           <li>入池尽量 Raise，少 Limp。</li>
           <li>对手 Bet 后要比较 Equity 和 Pot Odds，别因为已经投入很多就硬 Call。</li>
           <li>别 Bluff 跟注站（Station），多对他们 Value Bet。</li>
           <li>每打一段时间去「手牌记录」看 VPIP / PFR 和各位置盈亏，找自己的漏洞。</li>
         </ul>
       </section>
+
+      <section className="panel guide-intro">
+        <h2>翻前基础</h2>
+        <p>
+          这一部分按「GTO 范围」里范围表的顺序写：先认识起手牌和范围表，再学开池、面对 Open、面对 3Bet，然后是盲注对抗、线下现金局和短筹码。
+          每章后面可以直接打开对应的范围表，或者去练这一章的题。
+        </p>
+      </section>
+
+      {PRE_GUIDE.map((c, i) => <PreflopChapter key={c.id} c={c} no={i + 1} onOpenRange={onOpenRange} />)}
 
       <section className="panel guide-intro">
         <h2>翻后基础</h2>
@@ -134,16 +158,54 @@ export default function Rules({ at, onPractice }: { at: { id: string; n: number 
   );
 }
 
+function ChapterBody({ id, no, title, lead, blocks, children }: {
+  id: string; no: number; title: string; lead: string; blocks: GuideBlock[]; children?: ReactNode;
+}) {
+  return (
+    <section className="panel guide-ch" id={id}>
+      <div className="guide-head">
+        <span className="guide-no">{no}</span>
+        <h2>{title}</h2>
+      </div>
+      <p className="guide-lead">{lead}</p>
+      {blocks.map((b) => <Block key={b.h} b={b} />)}
+      {children}
+    </section>
+  );
+}
+
+const KIND_NAMES: Record<string, string> = {
+  rfi: 'Open 开池', vsOpen: '面对 Open', vs3bet: '面对 3Bet', bvb: '盲注对抗',
+  rfi9: '9 人桌 Open', iso: '面对 Limp', push: '全下或弃牌', callpush: '面对全下',
+};
+
+function PreflopChapter({ c, no, onOpenRange }: { c: PreChapter; no: number; onOpenRange: (f: RangeFocus) => void }) {
+  const go = (kinds: PreChapter['kinds']) => {
+    focusDrillKinds(kinds);
+    onOpenRange({ spotId: SPOTS.find((s) => s.kind === kinds[0])!.id, practice: true });
+  };
+  return (
+    <ChapterBody id={c.id} no={no} title={c.title} lead={c.lead} blocks={c.blocks}>
+      {(c.kinds.length > 0 || c.chart) && (
+        <div className="guide-practice">
+          <span className="picker-label">练这一章</span>
+          <div className="chips">
+            {c.kinds.map((k) => <button key={k} className="chip" onClick={() => go([k])}>{KIND_NAMES[k]}</button>)}
+            {c.kinds.length > 1 && <button className="link" onClick={() => go(c.kinds)}>全部一起练</button>}
+            {c.chart && SPOT_BY_ID.has(c.chart) && (
+              <button className="link" onClick={() => onOpenRange({ spotId: c.chart! })}>看范围表</button>
+            )}
+          </div>
+        </div>
+      )}
+    </ChapterBody>
+  );
+}
+
 function Chapter({ c, no, onPractice }: { c: GuideChapter; no: number; onPractice: () => void }) {
   const go = (types: GuideChapter['types']) => { focusPostflop(types); onPractice(); };
   return (
-    <section className="panel guide-ch" id={c.id}>
-      <div className="guide-head">
-        <span className="guide-no">{no}</span>
-        <h2>{c.title}</h2>
-      </div>
-      <p className="guide-lead">{c.lead}</p>
-      {c.blocks.map((b) => <Block key={b.h} b={b} />)}
+    <ChapterBody id={c.id} no={no} title={c.title} lead={c.lead} blocks={c.blocks}>
       {c.types.length > 0 && (
         <div className="guide-practice">
           <span className="picker-label">练这一章</span>
@@ -155,7 +217,7 @@ function Chapter({ c, no, onPractice }: { c: GuideChapter; no: number; onPractic
           </div>
         </div>
       )}
-    </section>
+    </ChapterBody>
   );
 }
 
