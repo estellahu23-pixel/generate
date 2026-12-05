@@ -8,6 +8,9 @@ import {
 import { ctxFromGame, Decision, gradePostflop, gradePreflop, villainRange } from '../coach/coach';
 import { EquityCalc, PlayerSpec } from '../engine/calc';
 import { OPP_BY_TAG } from '../opponents/types';
+import { addToHud, Hud, hudLine, SeatStats } from '../opponents/hud';
+import { BlindRound, BlindStats, gradeGuess, loadBlindStats, loadRound, newRound, saveBlindStats, saveRound } from '../opponents/blind';
+import BlindPanel from './BlindPanel';
 import { drawsOf, drawText, madeHand, rule24 } from '../postflop/hand';
 import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
@@ -17,6 +20,7 @@ import { describeFreq, FreqBar, RangeFocus } from './Ranges';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
 const SB = 50, BB = 100, START = 100 * BB;
+const hudText = (s: SeatStats | undefined) => `${hudLine(s)} · ${s?.hands ?? 0} 手`;
 const NAMES = ['你', '阿杰', '小美', '老王', 'Lucy', '大刘'];
 
 export const LINEUPS: Record<string, { label: string; styles: BotStyle[] }> = {
@@ -26,8 +30,17 @@ export const LINEUPS: Record<string, { label: string; styles: BotStyle[] }> = {
 };
 
 const TABLE_KEY = 'poker.table.v1';
-/** handLineup: the opponents the current hand was dealt with; a new choice waits for the next hand. */
-interface SavedTable { stacks: number[]; button: number; handNo: number; game: GameState | null; session: { hands: number; net: number }; handLineup?: string }
+interface SavedTable {
+  stacks: number[]; button: number; handNo: number; game: GameState | null; session: { hands: number; net: number };
+  /** Old saves: the lineup name of the hand on the table. */
+  handLineup?: string;
+  /** The opponents' styles and blind mode the hand on the table was dealt with. */
+  handStyles?: BotStyle[];
+  handBlind?: boolean;
+  /** HUD stats and the lineup they belong to (they reset when the opponents change). */
+  hud?: Hud;
+  hudKey?: string;
+}
 function loadTable(): SavedTable | null {
   try {
     const t = JSON.parse(localStorage.getItem(TABLE_KEY) || 'null');
@@ -38,9 +51,9 @@ function loadTable(): SavedTable | null {
 }
 
 const SETTINGS_KEY = 'poker.settings.v1';
-interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean; reset100: boolean }
+interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean; reset100: boolean; hud: boolean; blind: boolean }
 const loadSettings = (): Settings => ({
-  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false, reset100: true,
+  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false, reset100: true, hud: true, blind: false,
   ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 });
 
@@ -59,18 +72,33 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
   const [handNo, setHandNo] = useState(saved?.handNo ?? 0);
   const [game, setGame] = useState<GameState | null>(saved?.game ?? null);
   const [session, setSession] = useState(saved?.session ?? { hands: 0, net: 0 });
-  const [handLineup, setHandLineup] = useState(saved?.handLineup && LINEUPS[saved.handLineup] ? saved.handLineup : settings.lineup);
-  // The opponents of the hand on the table; a different choice in the menu applies from the next hand.
-  const lineup = game ? handLineup : settings.lineup;
-  const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...LINEUPS[lineup].styles], [lineup]);
-  const pendingLineup = !!game && settings.lineup !== handLineup;
+  // 盲猜: hidden random opponent types, read from the HUD and guessed in the side panel.
+  const [round, setRoundState] = useState<BlindRound | null>(loadRound);
+  const setRound = (r: BlindRound | null) => { saveRound(r); setRoundState(r); };
+  const [blindStats, setBlindStats] = useState<BlindStats>(loadBlindStats);
+  const chosenStyles: BotStyle[] = settings.blind && round ? round.styles : LINEUPS[settings.lineup].styles;
+  const chosenKey = settings.blind && round ? `blind:${round.id}` : `lineup:${chosenStyles.join()}`;
+  const [handStyles, setHandStyles] = useState<BotStyle[]>(
+    saved?.handStyles ?? (saved?.handLineup && LINEUPS[saved.handLineup] ? LINEUPS[saved.handLineup].styles : chosenStyles));
+  const [handBlind, setHandBlind] = useState(saved?.handBlind ?? settings.blind);
+  const [handKey, setHandKey] = useState(saved?.hudKey ?? chosenKey);
+  // The opponents of the hand on the table; a different choice applies from the next hand.
+  const activeStyles = game ? handStyles : chosenStyles;
+  const activeKey = game ? handKey : chosenKey;
+  const blindNow = game ? handBlind : settings.blind;
+  const hideTypes = blindNow && !!round && !round.revealed;
+  const styles: (BotStyle | 'hero')[] = useMemo(() => ['hero', ...activeStyles], [activeStyles.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pendingLineup = !!game && chosenKey !== handKey;
+  const [hudAll, setHudAll] = useState<{ key: string; hud: Hud }>({ key: saved?.hudKey ?? '', hud: saved?.hud ?? {} });
+  // Stats only describe the opponents they were collected on.
+  const hud: Hud = hudAll.key === activeKey ? hudAll.hud : {};
   // A finished hand restored from storage was already saved to the history.
   const savedHand = useRef(saved?.game?.result ? saved.game.handNo : -1);
 
   useEffect(() => {
-    const t: SavedTable = { stacks, button, handNo, game, session, handLineup };
+    const t: SavedTable = { stacks, button, handNo, game, session, handStyles, handBlind, hud: hudAll.hud, hudKey: hudAll.key };
     localStorage.setItem(TABLE_KEY, JSON.stringify(t));
-  }, [stacks, button, handNo, game, session, handLineup]);
+  }, [stacks, button, handNo, game, session, handStyles, handBlind, hudAll]);
 
   const resetTable = () => {
     if (game && !game.result && !confirm('这手牌还没打完，确定要重新开局吗？（已保存的手牌记录不受影响）')) return;
@@ -78,6 +106,7 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setGame(null);
     setHandNo(0);
     setSession({ hands: 0, net: 0 });
+    setHudAll({ key: '', hud: {} });
     savedHand.current = -1;
   };
   // With "每手 100BB" every hand starts fresh, so you can never be broke between hands.
@@ -92,7 +121,9 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setStacks(st);
     setButton(btn);
     setHandNo(handNo + 1);
-    setHandLineup(settings.lineup);
+    setHandStyles(chosenStyles);
+    setHandBlind(settings.blind);
+    setHandKey(chosenKey);
     setGame(startHand(st.map((s, i) => ({ name: NAMES[i], stack: s })), btn, SB, BB, handNo + 1));
   };
 
@@ -110,6 +141,7 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
         learnFromHand(rec);
         setStacks(game.players.map((p) => p.stack));
         setSession((s) => ({ hands: s.hands + 1, net: s.net + game.result!.net[0] }));
+        setHudAll((h) => ({ key: handKey, hud: addToHud(h.key === handKey ? h.hud : {}, game) }));
         onHandSaved();
       }
       return;
@@ -171,7 +203,8 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     const winner = !!res && res.pots.some((pot) => pot.winners.includes(i));
     return {
       name: p.name,
-      tag: i === 0 ? undefined : BOT_PROFILES[styles[i] as BotStyle].label,
+      tag: i === 0 ? undefined : hideTypes ? '?' : BOT_PROFILES[styles[i] as BotStyle].label,
+      hud: settings.hud || hideTypes ? hudText(hud[i]) : undefined,
       stack: fmtBB(game?.result ? stacks[i] : p.stack, BB),
       cards: gp?.hole ?? [],
       faceUp: i === 0 || (!!res && !!shown),
@@ -203,10 +236,14 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
         <div className="toolbar">
           <label>
             对手：
-            <select value={settings.lineup} onChange={(e) => set({ lineup: e.target.value })}>
+            <select value={settings.lineup} onChange={(e) => set({ lineup: e.target.value })} disabled={settings.blind} title={settings.blind ? '盲猜模式下对手类型随机' : undefined}>
               {Object.entries(LINEUPS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
             {pendingLineup && <span className="toolbar-note">下一手生效</span>}
+          </label>
+          <label title="对手头像下显示 VPIP/PFR 和手数，在这张桌上打得越多越准"><input type="checkbox" checked={settings.hud} onChange={(e) => set({ hud: e.target.checked })} /> HUD 数据</label>
+          <label title="对手类型随机并隐藏，靠 HUD 和他们的打法来猜，猜完揭晓">
+            <input type="checkbox" checked={settings.blind} onChange={(e) => { set({ blind: e.target.checked }); if (e.target.checked && !round) setRound(newRound()); }} /> 盲猜对手
           </label>
           <label title="行动前显示 GTO 范围和胜率"><input type="checkbox" checked={settings.hints} onChange={(e) => set({ hints: e.target.checked })} /> 显示提示</label>
           <label title="每次行动后点评，这手结束后总结"><input type="checkbox" checked={settings.coach} onChange={(e) => set({ coach: e.target.checked })} /> 教练点评</label>
@@ -259,7 +296,31 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
             <ul className="coach-list"><DecisionItem d={lastDecision} onOpenRange={onOpenRange} /></ul>
           </div>
         )}
-        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} styles={styles} />}
+        {(settings.blind || blindNow) && round && (
+          <BlindPanel
+            round={round}
+            hud={blindNow && activeKey === `blind:${round.id}` ? hud : {}}
+            names={NAMES}
+            positions={NAMES.map((_, i) => positionName(i, game ? game.button : button))}
+            canStartNew={betweenHands}
+            stats={blindStats}
+            onGuess={(seat, v) => setRound({ ...round, guesses: { ...round.guesses, [seat]: v } })}
+            onReveal={() => {
+              const res = round.styles.map((st, k) => gradeGuess(round.guesses[k + 1], st));
+              const st: BlindStats = {
+                rounds: blindStats.rounds + 1,
+                seats: blindStats.seats + res.filter((r) => r !== 'none').length,
+                right: blindStats.right + res.filter((r) => r === 'right').length,
+                close: blindStats.close + res.filter((r) => r === 'close').length,
+              };
+              saveBlindStats(st);
+              setBlindStats(st);
+              setRound({ ...round, revealed: true });
+            }}
+            onNew={() => setRound(newRound())}
+          />
+        )}
+        {settings.hints && game && !game.result && !game.players[0].folded && <Hints game={game} onOpenRange={onOpenRange} styles={styles} hideTypes={hideTypes} hud={hud} />}
         <HandLog game={game} />
       </aside>
     </div>
@@ -331,7 +392,7 @@ function ActionBar({ game, legal, act }: { game: GameState | null; legal: Return
   );
 }
 
-function Hints({ game, onOpenRange, styles }: { game: GameState; onOpenRange: (f: RangeFocus) => void; styles: (BotStyle | 'hero')[] }) {
+function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState; onOpenRange: (f: RangeFocus) => void; styles: (BotStyle | 'hero')[]; hideTypes: boolean; hud: Hud }) {
   const hero = game.players[0];
   const live = game.players.filter((p) => !p.folded && p.seat !== 0);
   const opponents = live.length;
@@ -433,6 +494,14 @@ function Hints({ game, onOpenRange, styles }: { game: GameState; onOpenRange: (f
             {live.map((p) => {
               const st = styles[p.seat];
               const o = st !== 'hero' ? OPP_BY_TAG.get(BOT_PROFILES[st].label) : undefined;
+              if (hideTypes) {
+                return (
+                  <li key={p.seat}>
+                    <b>{p.name}</b> <span className="hint-tag">类型待猜</span>
+                    <div className="hint-sub">HUD {hudText(hud[p.seat])}。先判断他是哪类，再想怎么针对。</div>
+                  </li>
+                );
+              }
               return (
                 <li key={p.seat}>
                   <b>{p.name}</b> <span className="hint-tag">{o ? o.name : st !== 'hero' ? BOT_PROFILES[st].label : ''}</span>

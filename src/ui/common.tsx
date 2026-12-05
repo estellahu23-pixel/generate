@@ -35,6 +35,8 @@ export function CardView({ card, hidden, small, dim, highlight }: { card?: Card;
 export interface SeatView {
   name: string;
   tag?: string;
+  /** HUD line under the stack, e.g. 「24/18 · 40 手」. */
+  hud?: string;
   stack: string;
   cards: Card[];
   faceUp: boolean;
@@ -97,6 +99,7 @@ export function TableView({ seats, board, potText, center, heroIndex = 0 }: { se
                   {s.tag && <span className="tag">{s.tag}</span>}
                 </div>
                 <div className="seat-stack">{s.stack}</div>
+                {s.hud && <div className="seat-hud" title="VPIP/PFR · 在这张桌上记录的手数">{s.hud}</div>}
                 {s.handName && <div className="seat-hand">{s.handName}</div>}
               </div>
               {s.actionText && <div className="bubble">{s.actionText}</div>}

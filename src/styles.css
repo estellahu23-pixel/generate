@@ -1173,3 +1173,28 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 }
 @media (prefers-reduced-motion: reduce) { .speed-fill, .speed-card { transition: none; } }
 
+/* HUD and 盲猜对手 */
+.seat-hud { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.3; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.blind-intro { font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; margin: 0 0 var(--s3); }
+.blind-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.blind-list li { padding: var(--s2) 0; border-top: 1px solid var(--border); display: grid; gap: var(--s1); }
+.blind-list li:first-child { border-top: none; }
+.blind-who { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-sm); }
+.blind-who .pos { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); }
+.blind-mark { margin-left: auto; font-weight: 700; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; }
+.blind-mark.right { background: oklch(0.95 0.04 158); color: var(--success); }
+.blind-mark.close { background: var(--warning-soft); color: oklch(0.5 0.1 75); }
+.blind-mark.wrong { background: oklch(0.955 0.03 25); color: var(--error); }
+.blind-mark.none { background: var(--surface-2); color: var(--muted); }
+.blind-stats { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.blind-stats b { color: var(--fg); font-weight: 600; }
+.blind-guess select { width: 100%; min-width: 0; }
+.blind-answer { font-size: var(--fs-sm); line-height: 1.6; }
+.blind-answer .muted { font-size: var(--fs-xs); }
+.blind-foot { display: grid; gap: var(--s2); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--border); justify-items: start; }
+.blind-progress { display: grid; gap: var(--s1); width: 100%; font-size: var(--fs-sm); }
+.blind-score { font-size: var(--fs-sm); }
+.blind-score b { font-family: var(--font-display); font-size: var(--fs-lg); }
+.blind-total { font-size: var(--fs-xs); }
+

@@ -61,11 +61,12 @@ export function decide(g: GameState, style: BotStyle): PlayerAction {
     if (raises === 0) {
       if (legal.canCheck) {
         // Big blind, limped pot.
-        return pct <= 0.1 * prof.loose ? raise(g.bb * (3 + limpers)) : { type: 'check' };
+        return pct <= 0.04 + 0.08 * prof.aggression ? raise(g.bb * (3 + limpers)) : { type: 'check' };
       }
       const range = OPEN_RANGE[pos] * prof.loose * (limpers ? 0.8 : 1);
       if (pct <= range) {
-        if (prof.limp && rnd < prof.limp * 0.5 && pct > 0.08) return { type: 'call' };
+        // Passive players limp most of what they play and raise only their best hands.
+        if (prof.limp && pct > 0.05 && rnd < Math.min(0.9, prof.limp * 1.5)) return { type: 'call' };
         return raise(g.bb * (pos === 'SB' ? 3 : 2.5) + limpers * g.bb);
       }
       if (prof.limp && pct <= range * 1.6 && rnd < prof.limp) return { type: 'call' };
