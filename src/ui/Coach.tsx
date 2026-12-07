@@ -97,7 +97,7 @@ export function postflopFor(h: HandRecord): Decision[] {
 }
 
 /** Computes the postflop cache for every hand in small slices so the page stays responsive. */
-function usePostflop(hands: HandRecord[]) {
+export function usePostflop(hands: HandRecord[]) {
   const [state, setState] = useState<{ map: Map<string, Decision[]>; done: number }>(() => ({ map: new Map(), done: 0 }));
   useEffect(() => {
     let cancelled = false;

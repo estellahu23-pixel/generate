@@ -9,6 +9,7 @@ import { CoachReport, CoachSummary, DecisionList, postflopFor } from './Coach';
 import type { EquityPreset } from './Equity';
 import type { RangeFocus } from './Ranges';
 import ManualEntry from './ManualEntry';
+import MyHands from './MyHands';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
 export default function History({ version, onChange, onOpenEquity, onOpenRange }: {
@@ -18,7 +19,7 @@ export default function History({ version, onChange, onOpenEquity, onOpenRange }
   const hands = useMemo(() => loadHands(), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'showdown' | 'noted' | 'mistakes'>('all');
-  const [view, setView] = useState<'list' | 'coach'>('list');
+  const [view, setView] = useState<'list' | 'coach' | 'mine'>('list');
   const [source, setSource] = useState<'all' | 'sim' | 'manual'>('all');
   const [entering, setEntering] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [openId, entering]);
@@ -96,13 +97,13 @@ export default function History({ version, onChange, onOpenEquity, onOpenRange }
           ))}
         </div>
         <div className="seg-group" role="tablist" aria-label="视图">
-          {([['list', '手牌列表'], ['coach', '教练报告']] as const).map(([k, name]) => (
+          {([['list', '手牌列表'], ['coach', '教练报告'], ['mine', '错题重练']] as const).map(([k, name]) => (
             <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'active' : ''} onClick={() => setView(k)}>{name}</button>
           ))}
         </div>
         <button className="primary" onClick={() => setEntering(true)}>+ 录入实战手牌</button>
       </div>
-      {view === 'coach' ? <CoachReport hands={pool} onOpenHand={setOpenId} onOpenRange={onOpenRange} /> : <>
+      {view === 'mine' ? <MyHands hands={pool} onOpenHand={setOpenId} /> : view === 'coach' ? <CoachReport hands={pool} onOpenHand={setOpenId} onOpenRange={onOpenRange} /> : <>
       <div className="stats">
         <Stat label="总手数" value={String(stats.hands)} />
         <Stat label="总盈亏" value={`${stats.netBB >= 0 ? '+' : ''}${stats.netBB.toFixed(1)}BB`} tone={stats.netBB >= 0 ? 'pos' : 'neg'} />
