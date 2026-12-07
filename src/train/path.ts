@@ -124,6 +124,14 @@ export const STAGES: Stage[] = [
     ],
   },
   {
+    id: 'readrange', title: '读对手范围',
+    why: '前面练的大多是「我该怎么打」。赢钱更多靠想清楚「他拿什么」：从翻前范围开始，看他每一个动作划掉哪些牌。会读范围，跟注、弃牌和价值下注的决定都会准很多。',
+    reqs: [
+      READ('读对手范围', 'g-readrange'),
+      { kind: 'acc', label: '读范围', keys: [P('readrange')], n: 30, acc: 0.75 },
+    ],
+  },
+  {
     id: 'short', title: '短筹码：全下或弃牌', optional: true,
     why: '筹码只剩 20BB 以下时，小加注后被 3Bet 只能弃牌，直接全下更好。不打锦标赛也会遇到短筹码的对手。可选，不影响后面的进度。',
     reqs: [

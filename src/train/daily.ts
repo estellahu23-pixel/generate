@@ -98,5 +98,5 @@ export const KEY_NAMES: Record<string, string> = {
   'post:potodds': 'Pot Odds', 'post:mdf': 'MDF', 'post:bluff': '诈唬比例', 'post:callfold': '跟还是弃', 'post:board': '牌面优势',
   'post:riversize': '河牌下注尺寸', 'post:equity': '胜率直觉', 'post:cbet': '翻牌 C-bet', 'post:vscbet': '面对 C-bet', 'post:exploit': '对手调整',
   'post:turncard': '转牌好坏', 'post:barrel': '转牌第二枪', 'post:vsbarrel': '面对第二枪',
-  'post:handname': '认牌型', 'post:draw': '认听牌', 'post:oppread': '认对手',
+  'post:handname': '认牌型', 'post:draw': '认听牌', 'post:oppread': '认对手', 'post:readrange': '读范围',
 };

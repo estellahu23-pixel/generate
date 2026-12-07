@@ -280,6 +280,7 @@ main { padding: var(--s5) var(--s6) var(--s7); max-width: 1440px; margin: 0 auto
 .hint-verdict.ok { background: oklch(0.95 0.04 158); color: oklch(0.38 0.1 158); }
 .hint-verdict.bad { background: oklch(0.955 0.03 25); color: oklch(0.45 0.15 25); }
 .hint-opps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.hint-read { margin-top: var(--s1); display: grid; gap: 2px; }
 .hint-tag { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; }
 .hint-foot { font-size: var(--fs-xs); color: var(--faint); margin-top: var(--s2); line-height: 1.5; }
 .log { max-height: 460px; overflow-y: auto; font-size: var(--fs-sm); }
@@ -1197,4 +1198,23 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .blind-score { font-size: var(--fs-sm); }
 .blind-score b { font-family: var(--font-display); font-size: var(--fs-lg); }
 .blind-total { font-size: var(--fs-xs); }
+
+/* 读范围: class bars */
+.range-steps { display: grid; gap: var(--s2); margin: var(--s3) 0 var(--s4); }
+.range-steps-title { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+.range-step { display: grid; gap: 3px; }
+.range-step-head { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-xs); }
+.class-bar { display: flex; height: 22px; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-2); }
+.class-bar span { display: grid; place-items: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2px; overflow: hidden; white-space: nowrap; }
+.class-bar.sm { height: 14px; }
+.class-bar.sm span { font-size: 0; }
+.rc-strong { background: oklch(0.42 0.14 252); color: var(--accent-fg); }
+.rc-top { background: oklch(0.6 0.13 245); color: var(--accent-fg); }
+.rc-mid { background: oklch(0.8 0.075 225); color: var(--fg); }
+.rc-draw { background: oklch(0.72 0.1 175); color: var(--fg); }
+.rc-weakdraw { background: oklch(0.88 0.06 85); color: var(--fg); }
+.rc-air { background: oklch(0.92 0.008 250); color: var(--muted); }
+.class-legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: var(--fs-xs); color: var(--muted); }
+.class-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.class-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 

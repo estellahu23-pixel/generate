@@ -5,6 +5,8 @@ import { Answer, grade, Question, situation, Verdict } from '../gto/drill';
 import { whyLines } from '../gto/explain';
 import { freqOf, SPOT_BY_ID } from '../gto/ranges';
 import { PQuestion, PTYPES } from '../postflop/drills';
+import { CLASSES, HClass } from '../postflop/board';
+import type { Step } from '../postflop/readrange';
 import { CardView } from './common';
 import { describeFreq, FreqBar } from './Ranges';
 
@@ -219,6 +221,7 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
             {close ? `可以，和最好的 ${q.options[q.answer]} 差不多` : ok ? '正确' : `不对，答案是 ${q.options[q.answer]}`}
           </div>
           {q.formula && <div className="pf-formula">{q.formula}</div>}
+          {q.steps && <RangeSteps steps={q.steps} />}
           <p className="drill-explain">{q.explain}{ok ? '' : ' 已加入复习。'}</p>
           {sd && (
             <div className="pf-shown">
@@ -246,5 +249,44 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
         </div>
       )}
     </section>
+  );
+}
+
+// ---------------- Range story (读范围) ----------------
+
+export const CLASS_SHORT: Record<HClass, string> = { strong: '强牌', top: '顶对/超对', mid: '中低对子', draw: '强听牌', weakdraw: '弱听牌/高张', air: '空气' };
+
+/** One stacked bar of the six hand classes. */
+export function ClassBar({ dist, className }: { dist: Record<HClass, number>; className?: string }) {
+  return (
+    <div className={`class-bar ${className ?? ''}`} role="img" aria-label={CLASSES.filter((k) => dist[k] >= 0.005).map((k) => `${CLASS_SHORT[k]} ${Math.round(dist[k] * 100)}%`).join('，')}>
+      {CLASSES.map((k) => dist[k] > 0.004 && (
+        <span key={k} className={`rc-${k}`} style={{ flexGrow: dist[k] }}>{dist[k] >= 0.12 ? `${Math.round(dist[k] * 100)}%` : ''}</span>
+      ))}
+    </div>
+  );
+}
+
+export function ClassLegend() {
+  return (
+    <div className="class-legend">
+      {CLASSES.map((k) => <span key={k}><i className={`rc-${k}`} />{CLASS_SHORT[k]}</span>)}
+    </div>
+  );
+}
+
+/** How a range narrowed, one bar per action. */
+export function RangeSteps({ steps }: { steps: Step[] }) {
+  return (
+    <div className="range-steps">
+      <div className="range-steps-title">他的范围一步步变窄</div>
+      {steps.map((st, i) => (
+        <div key={i} className="range-step">
+          <div className="range-step-head"><span>{st.label}</span><span className="muted">{st.combos} 个组合</span></div>
+          <ClassBar dist={st.dist} />
+        </div>
+      ))}
+      <ClassLegend />
+    </div>
   );
 }

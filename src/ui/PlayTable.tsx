@@ -12,6 +12,9 @@ import { addToHud, Hud, hudLine, SeatStats } from '../opponents/hud';
 import { BlindRound, BlindStats, gradeGuess, loadBlindStats, loadRound, newRound, saveBlindStats, saveRound } from '../opponents/blind';
 import BlindPanel from './BlindPanel';
 import { drawsOf, drawText, madeHand, rule24 } from '../postflop/hand';
+import { CLASSES, Dist } from '../postflop/board';
+import { lineFromActions, readLine } from '../postflop/readrange';
+import { CLASS_SHORT, ClassBar, ClassLegend } from './questions';
 import { freqOf, spotForGame } from '../gto/ranges';
 import { addHand, recordFromGame } from '../storage';
 import { learnFromHand } from '../train/record';
@@ -413,6 +416,20 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.handNo, boardKey, opponents]);
+  // What each live opponent's line says about his hand (charts preflop, rules of thumb after).
+  const reads = useMemo(() => {
+    const out = new Map<number, Dist>();
+    if (!post) return out;
+    const ctx = ctxFromGame(game);
+    for (const p of live) {
+      const range = villainRange(ctx, p.seat);
+      if (!range) continue;
+      const r = readLine(range, game.board, lineFromActions(game.actions, p.seat), hero.hole, '');
+      if (r.combos.length) out.set(p.seat, r.steps[r.steps.length - 1].dist);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.handNo, boardKey, game.actions.length]);
   const pos = positionName(0, game.button);
   const label = handLabel(hero.hole[0], hero.hole[1]);
   const pct = preflopPercentile(hero.hole[0], hero.hole[1]);
@@ -494,11 +511,19 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
             {live.map((p) => {
               const st = styles[p.seat];
               const o = st !== 'hero' ? OPP_BY_TAG.get(BOT_PROFILES[st].label) : undefined;
+              const d = reads.get(p.seat);
+              const read = d && (
+                <div className="hint-read">
+                  <ClassBar dist={d} className="sm" />
+                  <div className="hint-sub">范围估计：{CLASSES.filter((k) => d[k] >= 0.01).sort((a, b) => d[b] - d[a]).slice(0, 3).map((k) => `${CLASS_SHORT[k]} ${Math.round(d[k] * 100)}%`).join('、')}</div>
+                </div>
+              );
               if (hideTypes) {
                 return (
                   <li key={p.seat}>
                     <b>{p.name}</b> <span className="hint-tag">类型待猜</span>
                     <div className="hint-sub">HUD {hudText(hud[p.seat])}。先判断他是哪类，再想怎么针对。</div>
+                    {read}
                   </li>
                 );
               }
@@ -506,13 +531,15 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
                 <li key={p.seat}>
                   <b>{p.name}</b> <span className="hint-tag">{o ? o.name : st !== 'hero' ? BOT_PROFILES[st].label : ''}</span>
                   {o && <div className="hint-sub">{o.vs}</div>}
+                  {read}
                 </li>
               );
             })}
           </ul>
         </div>
       )}
-      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是模拟结果。</div>
+      {reads.size > 0 && <ClassLegend />}
+      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是模拟结果。范围估计按常规玩家的打法从他翻前和翻后的动作推算，对跟注站、疯狂玩家会偏。</div>
     </div>
   );
 }
