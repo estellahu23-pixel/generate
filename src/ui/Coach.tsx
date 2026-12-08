@@ -62,7 +62,7 @@ export function DecisionList({ decisions, onOpenRange, onPick, active }: {
 export function CoachSummary({ decisions }: { decisions: Decision[] }) {
   const m = decisions.filter((d) => d.verdict === 'mistake').length;
   const g = decisions.filter((d) => d.verdict === 'good').length;
-  if (!decisions.length) return <div className="muted coach-sum">这手牌没有可点评的决定（比如没人加注的底池，或翻牌后没有面对下注）。</div>;
+  if (!decisions.length) return <div className="muted coach-sum">这手牌没有可点评的决定（比如没人加注的底池，或翻牌后是多人底池）。</div>;
   return (
     <div className="coach-sum">
       {m ? <b className="neg">{m} 个问题</b> : <b className="pos">没发现明显问题</b>}
@@ -74,9 +74,10 @@ export function CoachSummary({ decisions }: { decisions: Decision[] }) {
 // ---------------- Postflop cache ----------------
 // Postflop grading runs an equity simulation per decision, so the results are kept per hand id.
 
-const CACHE_KEY = 'poker.coach.v1';
+const CACHE_KEY = 'poker.coach.v2';
 type Cache = Record<string, Decision[]>;
 function loadCache(): Cache {
+  localStorage.removeItem('poker.coach.v1'); // graded before bets and checks were
   try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; }
 }
 function saveCache(c: Cache, ids: Set<string>) {

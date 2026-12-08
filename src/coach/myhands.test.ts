@@ -64,3 +64,17 @@ describe('my hands as questions', () => {
     expect(isFixed(undefined)).toBe(false);
   });
 });
+
+describe('my hands: bet or check', () => {
+  it('asks a river check-back with the nuts again as check / bet', () => {
+    const h = hand(0, 'Ks Kd', [F, F, F, R(5), F, C, X, X, X, X, X, X], 'Kh 7c 2d 4s 9h');
+    const ds = analyze(ctxFromRecord(h));
+    const d = ds.find((x) => x.bets)!;
+    const s = spotFrom(h, d)!;
+    expect(s.actual).toBe('check');
+    expect(s.options.map((o) => o.key)).toEqual(['check', 'bet33', 'bet75']);
+    expect(s.correct).not.toContain('check');
+    expect(s.toCall).toBe(0);
+    expect(s.explain.length).toBeGreaterThan(2);
+  });
+});

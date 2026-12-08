@@ -6,6 +6,7 @@ import {
   applyAction, GameState, legalActions, PlayerAction, positionName, potSize, startHand, STREET_NAMES,
 } from '../engine/game';
 import { ctxFromGame, Decision, gradePostflop, gradePreflop, villainRange } from '../coach/coach';
+import { betSpot, gradeBetCheck } from '../coach/betting';
 import { EquityCalc, PlayerSpec } from '../engine/calc';
 import { OPP_BY_TAG } from '../opponents/types';
 import { addToHud, Hud, hudLine, SeatStats } from '../opponents/hud';
@@ -187,7 +188,7 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     const out: Decision[] = [];
     ctx.actions.forEach((a, i) => {
       if (a.seat !== 0 || a.type === 'post') return;
-      if (!graded.current.byIndex.has(i)) graded.current.byIndex.set(i, a.street === 'preflop' ? gradePreflop(ctx, i) : gradePostflop(ctx, i));
+      if (!graded.current.byIndex.has(i)) graded.current.byIndex.set(i, a.street === 'preflop' ? gradePreflop(ctx, i) : gradePostflop(ctx, i) ?? gradeBetCheck(ctx, i));
       const d = graded.current.byIndex.get(i);
       if (d) out.push(d);
     });
@@ -430,6 +431,12 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.handNo, boardKey, game.actions.length]);
+  // Nobody has bet yet and it is heads-up: what checking and two bet sizes are worth, roughly.
+  const bet = useMemo(() => {
+    if (!post || game.toAct !== 0) return null;
+    return betSpot(ctxFromGame(game), game.actions, game.street);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.handNo, boardKey, game.actions.length, game.toAct]);
   const pos = positionName(0, game.button);
   const label = handLabel(hero.hole[0], hero.hole[1]);
   const pct = preflopPercentile(hero.hole[0], hero.hole[1]);
@@ -503,6 +510,29 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
           </div>
         </>
       )}
+
+      {bet && (() => {
+        const best = bet.options.reduce((x, y) => (y.ev > x.ev ? y : x));
+        return (
+          <div className="hint-block">
+            <div className="hint-label">下注还是 Check</div>
+            <ul className="hint-bets">
+              {bet.options.map((o) => (
+                <li key={o.key} className={o === best ? 'best' : undefined}>
+                  <span>{o.key === 'check' ? 'Check' : `${o.label}（${fmtBB(o.bet, game.bb)}）`}</span>
+                  <b>{fmtBB(o.ev, game.bb)}</b>
+                </li>
+              ))}
+            </ul>
+            <div className="hint-sub">
+              按他到现在的动作缩窄后，你对他的范围约 {P(bet.eqAll)}。{best.key === 'check'
+                ? (bet.eqAll >= 0.5 ? '中等牌：下注后跟你的多是更好的牌，Check 更好。' : '下注他弃得不够多，Check 更好。')
+                : best.eq >= 0.5 ? `他跟注的牌里你仍有 ${P(best.eq)}，下注拿价值。` : `他约 ${P(1 - best.cont)} 会弃牌，可以诈唬。`}
+            </div>
+            <div className="hint-note">数字是粗算的「平均能从底池拿回多少」，没算后面几条街，只供参考。</div>
+          </div>
+        );
+      })()}
 
       {live.length > 0 && (
         <div className="hint-block">

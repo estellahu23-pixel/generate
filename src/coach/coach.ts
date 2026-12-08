@@ -5,14 +5,16 @@ import { Answer, grade } from '../gto/drill';
 import { whyLines } from '../gto/explain';
 import { freqOf, Position, rangeText, SPOT_BY_ID, Spot, spotFor } from '../gto/ranges';
 import type { HandRecord } from '../storage';
+import { BetKey, gradeBetCheck } from './betting';
 
 /*
  * Coach: grades the hero's decisions in a hand.
  *
  * Preflop  - against the 6-max 100bb charts (exact: the chart gives a frequency for this hand in this spot).
- * Postflop - only calls and folds facing a bet, against pot odds. The hero's equity is estimated against
+ * Postflop - calls and folds facing a bet, against pot odds. The hero's equity is estimated against
  *            each opponent's *preflop* range from the charts, so it ignores how their postflop betting
  *            narrows that range. Good enough to catch clearly bad prices, not a solver.
+ *            Heads-up checks and first bets are graded in betting.ts against his range read along his line.
  */
 
 export type Verdict = 'good' | 'ok' | 'mistake';
@@ -22,7 +24,8 @@ export type LeakTag =
   | 'vsopen-tight' | 'vsopen-loose-call' | 'vsopen-passive' | 'vsopen-loose-3bet'
   | 'vs3bet-overfold' | 'vs3bet-loose'
   | 'iso-passive' | 'iso-loose' | 'bvb'
-  | 'post-bad-call' | 'post-tight-fold';
+  | 'post-bad-call' | 'post-tight-fold'
+  | 'post-missed-value' | 'post-thin-value' | 'post-bad-bluff' | 'post-missed-bluff' | 'post-sizing';
 
 export interface Decision {
   /** Index of the hero's action in the hand's action list. */
@@ -37,6 +40,8 @@ export interface Decision {
   /** Postflop only. */
   equity?: number;
   need?: number;
+  /** Bet-or-check spots: the canonical options with their rough value, and which one the hero took. */
+  bets?: { chose: BetKey; pot: number; options: { key: BetKey; label: string; bet: number; ev: number }[] };
 }
 
 /** Everything a decision depends on. Works for a finished HandRecord and for a hand in progress. */
@@ -79,6 +84,11 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
   'iso-loose': { title: '面对 Limp 玩得太宽', advice: '有人 Limp 不代表什么牌都能玩：弱的不同花牌跟着进池，翻牌后常常被压制。没有在表里的牌直接 Fold。' },
   'vs3bet-loose': { title: '被 3Bet 后继续得太宽', advice: '面对 3Bet，底池已经很大，弱牌继续会在翻牌后很难打。只用范围里的牌继续。' },
   'post-bad-call': { title: '翻牌后跟注价格不够', advice: '跟注前先算 Pot Odds：需要的胜率 = 跟注额 ÷（底池 + 跟注额）。胜率明显不够时，除非有很大的隐含赔率，否则应该弃牌。' },
+  'post-missed-value': { title: '强牌没有下注拿价值', advice: '你的牌对他会跟注的那部分牌仍然领先时，就该下注。Check 让比你差的牌免费看牌，River 上更是直接少赢一注。' },
+  'post-thin-value': { title: '中等牌下注，只被更好的牌跟', advice: '下注前想一想：他哪些比你差的牌会跟？如果比你差的都会弃、跟的都比你强，这注就是在亏钱。中等牌多 Check，留着摊牌。' },
+  'post-bad-bluff': { title: '诈唬的时机不对', advice: '诈唬要看他的范围能弃掉多少：他这条线已经说明手里有东西（比如一路跟注）时，再小的诈唬也很难让他弃牌。' },
+  'post-missed-bluff': { title: '放弃了好的诈唬机会', advice: '对手过牌、范围里大多是弱牌和空气时，你没牌也可以下注拿走底池。特别是你是翻前加注的人、牌面对你的范围更有利时。' },
+  'post-sizing': { title: '下注大小不合适', advice: '强牌对上会跟注的范围时可以下大；对手的范围很弱、只有少数牌会跟时下小，让更多比你差的牌付钱。' },
   'post-tight-fold': { title: '翻牌后弃牌太紧', advice: '对手下注小、你的胜率又明显够时，弃牌会被对手的小注不断剥削。记住：只要胜率高于 Pot Odds，跟注长期就是赚的。' },
 };
 
@@ -203,7 +213,7 @@ export function analyze(c: HandCtx, postflop = true): Decision[] {
   const out: Decision[] = [];
   c.actions.forEach((a, i) => {
     if (a.seat !== c.heroSeat || a.type === 'post') return;
-    const d = a.street === 'preflop' ? gradePreflop(c, i) : postflop ? gradePostflop(c, i) : null;
+    const d = a.street === 'preflop' ? gradePreflop(c, i) : postflop ? gradePostflop(c, i) ?? gradeBetCheck(c, i) : null;
     if (d) out.push(d);
   });
   return out;
@@ -300,7 +310,7 @@ export function analyzePostflop(h: HandRecord, samples = 2500): Decision[] {
   const out: Decision[] = [];
   c.actions.forEach((a, i) => {
     if (a.seat !== c.heroSeat || a.street === 'preflop') return;
-    const d = gradePostflop(c, i, samples);
+    const d = gradePostflop(c, i, samples) ?? gradeBetCheck(c, i, Math.min(samples, 1500));
     if (d) out.push(d);
   });
   return out;

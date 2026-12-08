@@ -9,10 +9,11 @@ import type { Decision } from './coach';
 /*
  * 用我的牌出题: every decision the coach marked as a mistake in your own hands, stopped at that
  * moment and asked again. Preflop answers are graded against the chart, postflop call/fold
- * against your equity and the price, the same way the coach graded them.
+ * against your equity and the price, bet-or-check against the rough value of each option, the same
+ * way the coach graded them.
  */
 
-export type Choice = 'fold' | 'call' | 'raise';
+export type Choice = 'fold' | 'call' | 'raise' | 'check' | 'bet33' | 'bet75';
 export interface MySpot {
   id: string;
   hand: HandRecord;
@@ -102,6 +103,21 @@ export function spotFrom(h: HandRecord, d: Decision): MySpot | null {
     const accept = options.map((o) => o.key).filter((k) => verdict(k) === 'mixed');
     if (!correct.length) return null;
     return { ...base, options, correct, accept, explain: [d.detail.split('。')[0] + '。', ...whyLines(spot, d.hand)] };
+  }
+
+  if (d.bets) {
+    const { options: bo, pot: p } = d.bets;
+    const best = Math.max(...bo.map((o) => o.ev));
+    const correct = bo.filter((o) => o.ev === best).map((o) => o.key as Choice);
+    const accept = bo.filter((o) => o.ev !== best && best - o.ev <= 0.05 * p).map((o) => o.key as Choice);
+    const actual = d.bets.chose as Choice;
+    // A size mistake that rounds onto the best canonical size cannot be asked again cleanly.
+    if (correct.includes(actual) || accept.includes(actual)) return null;
+    return {
+      ...base, actual, correct, accept,
+      options: bo.map((o) => ({ key: o.key as Choice, label: o.key === 'check' ? 'Check' : `Bet ${bbs(o.bet, h.bb)}（${o.key === 'bet33' ? '1/3' : '3/4'} 池）` })),
+      explain: d.detail.split(/(?<=。)/).filter((x) => x.trim()),
+    };
   }
 
   if (d.equity === undefined || d.need === undefined || toCall <= 0) return null;

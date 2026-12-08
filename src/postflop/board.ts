@@ -54,6 +54,7 @@ export const CLASS_NAMES: Record<HClass, string> = {
   weakdraw: '弱听牌（卡顺、后门）/ 高张',
   air: '空气',
 };
+export const CLASS_SHORT: Record<HClass, string> = { strong: '强牌', top: '顶对/超对', mid: '中低对子', draw: '强听牌', weakdraw: '弱听牌/高张', air: '空气' };
 export const CLASSES: HClass[] = ['strong', 'top', 'mid', 'draw', 'weakdraw', 'air'];
 
 const straightIn = (mask: number) => {

@@ -5,7 +5,7 @@ import { Answer, grade, Question, situation, Verdict } from '../gto/drill';
 import { whyLines } from '../gto/explain';
 import { freqOf, SPOT_BY_ID } from '../gto/ranges';
 import { PQuestion, PTYPES } from '../postflop/drills';
-import { CLASSES, HClass } from '../postflop/board';
+import { CLASS_SHORT, CLASSES, HClass } from '../postflop/board';
 import type { Step } from '../postflop/readrange';
 import { CardView } from './common';
 import { describeFreq, FreqBar } from './Ranges';
@@ -254,7 +254,7 @@ export function PostflopQuestionCard({ q, onAnswer, onNext, nextLabel, extra, ta
 
 // ---------------- Range story (读范围) ----------------
 
-export const CLASS_SHORT: Record<HClass, string> = { strong: '强牌', top: '顶对/超对', mid: '中低对子', draw: '强听牌', weakdraw: '弱听牌/高张', air: '空气' };
+export { CLASS_SHORT };
 
 /** One stacked bar of the six hand classes. */
 export function ClassBar({ dist, className }: { dist: Record<HClass, number>; className?: string }) {

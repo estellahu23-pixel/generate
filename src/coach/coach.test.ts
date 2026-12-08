@@ -72,13 +72,13 @@ describe('coach: postflop', () => {
   it('a call with top set is fine, a call with air for a big bet is a mistake', () => {
     // BTN opens, BB calls; flop: BB checks, BTN bets 10 into 11, BB calls / folds.
     const set = hand(2, '9s 9h', [F, F, F, R(5), F, C, X, R(10), C], '9d 3h 2s Qc Kh');
-    const ds = analyzePostflop(set);
-    expect(ds[0].verdict).toBe('good');
-    expect(ds[0].need).toBeCloseTo(10 / 31, 2);
+    const call = analyzePostflop(set).find((d) => d.need !== undefined)!;
+    expect(call.verdict).toBe('good');
+    expect(call.need).toBeCloseTo(10 / 31, 2);
 
     // River: hero has 7-high on a dry board, faces a pot-size bet, calls.
     const air = hand(2, '7s 4s', [F, F, F, R(5), F, C, X, X, X, X, X, R(11), C], 'Ad Kh 9c 2d Jh');
-    const d = analyzePostflop(air)[0];
+    const d = analyzePostflop(air).find((x) => x.need !== undefined)!;
     expect(d.street).toBe('river');
     expect(d.verdict).toBe('mistake');
     expect(d.leak).toBe('post-bad-call');
