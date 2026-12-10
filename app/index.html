@@ -125,6 +125,13 @@ select[hidden]{display:none}
 .q{font:700 20px "Noto Serif SC",serif;margin:0 0 16px;text-align:center}
 @media(max-width:600px){.item{grid-template-columns:1fr}}
 /* liuyao */
+.gci{margin:8px 0 0;font:15px/1.7 "Noto Serif SC",serif;color:var(--mute)}
+.ya{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-top:18px}
+.ya .yv{grid-column:1/-1;display:grid;gap:8px}.ya .yv b.serif{font-size:30px;margin-right:10px;color:var(--vi)}.ya .yv p{margin:0}
+.ya h4{margin:0 0 6px;font:700 16px "Noto Serif SC",serif}
+.yl{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:15px}.yl li{display:flex;gap:8px;align-items:baseline}
+.sg{flex:none;width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;background:var(--mist2);color:var(--mute);transform:translateY(2px)}.sg.p{background:color-mix(in srgb,var(--foil) 25%,transparent);color:var(--gold)}.sg.n{background:color-mix(in srgb,var(--coral) 15%,transparent);color:var(--coral)}
+
 .coins{display:flex;justify-content:center;gap:14px;min-height:76px;align-items:center}
 .coin{width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7dc8c,#d6a935 62%,#a87d1c);display:grid;place-items:center;color:#4a3608;font:900 17px "Noto Serif SC",serif;box-shadow:0 3px 8px -2px rgba(90,70,10,.5);position:relative;animation:flip .5s ease-out both}
 .coin::after{content:"";position:absolute;width:15px;height:15px;border:2px solid #8a6514;background:var(--mist);border-radius:2px}
@@ -285,6 +292,7 @@ footer.wrap{color:var(--mute);font-size:13px;padding-top:22px;padding-bottom:40p
   <section class="view" id="v-liuyao">
     <p class="lead">静心默念所问之事，摇六次，每次三枚铜钱，从初爻（最下）往上排。背为阳（3），字为阴（2）。</p>
     <div class="controls">
+      <select id="ycat" aria-label="问事类别"></select>
       <input type="text" id="yq" placeholder="所问之事">
       <button class="pri" id="ygo">摇一次</button>
       <button id="yall">一键六次</button>
@@ -369,7 +377,7 @@ const GUA={'乾乾':[1,'乾为天','刚健自强，时机在我'],'坤坤':[2,'�
 const SHEN=['青龙','朱雀','勾陈','螣蛇','白虎','玄武'],SHEN0=[0,0,1,1,2,3,4,4,5,5];
 const triOf=b=>TRI.find(t=>t.b.join('')===b.join(''));
 const PAL={};
-TRI.forEach(t=>{const h=[...t.b,...t.b];const add=s=>PAL[h.join('')]={p:t,shi:s};add(6);for(let i=0;i<5;i++){h[i]^=1;add(i+1)}h[3]^=1;add(4);for(let i=0;i<3;i++)h[i]^=1;add(3)});
+TRI.forEach(t=>{const h=[...t.b,...t.b];let k=0;const add=s=>PAL[h.join('')]={p:t,shi:s,k:k++};add(6);for(let i=0;i<5;i++){h[i]^=1;add(i+1)}h[3]^=1;add(4);for(let i=0;i<3;i++)h[i]^=1;add(3)});
 const QIN=(p,e)=>e===p?'兄弟':(e+1)%5===p?'父母':(p+1)%5===e?'子孙':(e+2)%5===p?'官鬼':'妻财';
 
 /* ---------- calendar (干支) ---------- */
@@ -407,16 +415,134 @@ function paipan(vals,date){
   return{g,pal,kong,ben,bg,vals,rows:bits.map((b,i)=>({b,v:vals[i],mv:vals[i]===6||vals[i]===9,shen:SHEN[(s0+i)%6],qin:QIN(pe,ben.lines[i].el),...ben.lines[i],shi:pal.shi===i+1,ying:(pal.shi+2)%6===i,bq:bg&&(vals[i]===6||vals[i]===9)?{b:bian[i],...bg.lines[i],qin:QIN(pe,bg.lines[i].el)}:null}))};
 }
 const yaoHTML=(b,mv)=>`<span class="yao${mv?' mv':''}">${b?'<i></i>':'<i></i><i></i>'}</span>`;
-function panHTML(P,q){
+function panHTML(P,q,ci){
   const {g,pal,kong,ben,bg}=P, mz=g.m[1];
   const rows=P.rows.slice().reverse().map(r=>{
     const flag=[kong.includes(r.z)?'空':'',(r.z+6)%12===mz?'破':''].filter(Boolean).join(' ');
     return`<tr class="${r.mv?'mv':''}"><td class="dim">${r.shen}</td><td>${r.qin} ${r.gan}${ZHI[r.z]}${ELN[r.el]}${flag?` <span class="tag r">${flag}</span>`:''}</td><td>${yaoHTML(r.b,r.mv)}</td><td><span class="mk">${r.v===9?'○':r.v===6?'×':''}</span><span class="sy">${r.shi?'世':r.ying?'应':''}</span></td><td>${r.bq?`${yaoHTML(r.bq.b)}`:''}</td><td class="dim">${r.bq?`${r.bq.qin} ${r.bq.gan}${ZHI[r.bq.z]}${ELN[r.bq.el]}`:''}</td></tr>`}).join('');
   const nm=x=>`<span class="gn">${x.g[1]}</span> <span class="dim">第 ${x.g[0]} 卦</span>`;
   return`${q?`<p class="q">「${esc(q)}」</p>`:''}<div class="gua"><div class="scroll"><table class="pan"><thead><tr><th>六神</th><th>本卦 · 六亲 纳甲</th><th>爻</th><th></th><th>${bg?'变':''}</th><th>${bg?'变卦':''}</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div style="display:grid;gap:12px;align-content:start"><div class="box"><div>${nm(ben)}</div><div class="dim">${pal.p.n}宫（属${ELN[pal.p.el]}） · ${ben.up.x}${ben.lo.x} · 世在${'初二三四五上'[pal.shi-1]}爻</div><p class="kw">${ben.g[2]}</p></div>
-  ${bg?`<div class="box"><div class="dim" style="font-size:14px">变卦</div><div>${nm(bg)}</div><p class="kw">${bg.g[2]}</p></div>`:'<div class="box dim">六爻安静，无变卦，以本卦论。</div>'}
-  <div class="box dim" style="font-size:15px">${gzs(g.y)}年 ${gzs(g.m)}月 ${gzs(g.d)}日<br>月建 ${ZHI[mz]} · 日辰 ${ZHI[g.d[1]]} · 旬空 ${ZHI[kong[0]]}${ZHI[kong[1]]}</div></div></div>`;
+  <div style="display:grid;gap:12px;align-content:start"><div class="box"><div>${nm(ben)}</div><div class="dim">${pal.p.n}宫（属${ELN[pal.p.el]}） · ${ben.up.x}${ben.lo.x} · 世在${'初二三四五上'[pal.shi-1]}爻</div><p class="kw">${ben.g[2]}</p><p class="gci">卦辞：${GCI[ben.g[0]-1]}</p></div>
+  ${bg?`<div class="box"><div class="dim" style="font-size:14px">变卦</div><div>${nm(bg)}</div><p class="kw">${bg.g[2]}</p><p class="gci">卦辞：${GCI[bg.g[0]-1]}</p></div>`:'<div class="box dim">六爻安静，无变卦，以本卦论。</div>'}
+  <div class="box dim" style="font-size:15px">${gzs(g.y)}年 ${gzs(g.m)}月 ${gzs(g.d)}日<br>月建 ${ZHI[mz]} · 日辰 ${ZHI[g.d[1]]} · 旬空 ${ZHI[kong[0]]}${ZHI[kong[1]]}</div></div></div>${yaoReport(P,ci||0)}`;
+}
+
+/* ---------- liuyao analysis ---------- */
+const GCI=['元亨利贞。','元亨，利牝马之贞。君子有攸往，先迷后得主，利。西南得朋，东北丧朋。安贞吉。','元亨利贞。勿用有攸往，利建侯。','亨。匪我求童蒙，童蒙求我。初筮告，再三渎，渎则不告。利贞。','有孚，光亨，贞吉。利涉大川。','有孚，窒惕，中吉，终凶。利见大人，不利涉大川。','贞，丈人吉，无咎。','吉。原筮元永贞，无咎。不宁方来，后夫凶。','亨。密云不雨，自我西郊。','履虎尾，不咥人，亨。','小往大来，吉亨。','否之匪人，不利君子贞，大往小来。','同人于野，亨。利涉大川，利君子贞。','元亨。','亨，君子有终。','利建侯行师。','元亨利贞，无咎。','元亨，利涉大川。先甲三日，后甲三日。','元亨利贞。至于八月有凶。','盥而不荐，有孚颙若。','亨。利用狱。','亨。小利有攸往。','不利有攸往。','亨。出入无疾，朋来无咎。反复其道，七日来复，利有攸往。','元亨利贞。其匪正有眚，不利有攸往。','利贞，不家食吉，利涉大川。','贞吉。观颐，自求口实。','栋桡，利有攸往，亨。','习坎，有孚，维心亨，行有尚。','利贞，亨。畜牝牛，吉。','亨，利贞，取女吉。','亨，无咎，利贞，利有攸往。','亨，小利贞。','利贞。','康侯用锡马蕃庶，昼日三接。','利艰贞。','利女贞。','小事吉。','利西南，不利东北。利见大人，贞吉。','利西南。无所往，其来复吉。有攸往，夙吉。','有孚，元吉，无咎，可贞，利有攸往。曷之用？二簋可用享。','利有攸往，利涉大川。','扬于王庭，孚号有厉。告自邑，不利即戎，利有攸往。','女壮，勿用取女。','亨。王假有庙，利见大人，亨，利贞。用大牲吉，利有攸往。','元亨，用见大人，勿恤，南征吉。','亨，贞，大人吉，无咎。有言不信。','改邑不改井，无丧无得，往来井井。汔至，亦未繘井，羸其瓶，凶。','己日乃孚，元亨利贞，悔亡。','元吉，亨。','亨。震来虩虩，笑言哑哑。震惊百里，不丧匕鬯。','艮其背，不获其身；行其庭，不见其人，无咎。','女归吉，利贞。','征凶，无攸利。','亨，王假之，勿忧，宜日中。','小亨，旅贞吉。','小亨，利有攸往，利见大人。','亨，利贞。','亨。王假有庙，利涉大川，利贞。','亨。苦节不可贞。','豚鱼吉，利涉大川，利贞。','亨，利贞。可小事，不可大事。飞鸟遗之音，不宜上，宜下，大吉。','亨小，利贞。初吉终乱。','亨。小狐汔济，濡其尾，无攸利。'];
+const YCAT=[['综合 · 问自己','世',['整体势头向好，可以放手去做','状况平平，稳中求进','阻力较大，宜守不宜攻']],['求财 · 投资','妻财',['财可求得，把握时机','有小财，不宜贪多','求财不易，谨防破耗']],['事业 · 工作','官鬼',['事业有望推进，利于争取','机会一般，需要多积累','阻力较多，暂缓变动为宜']],['考试 · 学业 · 文书','父母',['文书考试有利','成绩中等，仍需努力','考运偏弱，要加倍准备']],['感情 · 问男方','官鬼',['对方有意，感情可成','关系还在观望，需要经营','缘分偏薄或阻碍多，不宜强求']],['感情 · 问女方','妻财',['对方有意，感情可成','关系还在观望，需要经营','缘分偏薄或阻碍多，不宜强求']],['健康 · 疾病','世',['状况可控，容易恢复','病情平稳，注意调养','需要重视，及早就医']],['子女 · 宠物','子孙',['子女 / 宠物方面顺利','平稳，多加关注','需要多费心照顾']],['长辈 · 房屋 · 车','父母',['长辈安康，房屋文书事宜顺利','进展一般','有阻碍，手续文书多留意']],['朋友 · 合作','兄弟',['合作顺利，可得助力','关系平淡','容易生分歧，谨防破财']],['出行 · 搬迁','世',['出行顺利','平安但有小波折','多阻，宜改期']],['失物','妻财',['失物可以寻回','有希望寻回，需要花时间','难以寻回']],['官司 · 是非','世',['形势有利于你','胜负难料，宜和解','形势不利，宜早和解']]];
+const QN=['兄弟','子孙','妻财','官鬼','父母'],CSN=['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'],CS0=[11,2,8,5,8];
+const SHM={青龙:'喜庆、贵人、顺利',朱雀:'口舌、文书、消息',勾陈:'迟滞、田土、牵连',螣蛇:'虚惊、纠缠、多疑',白虎:'刚猛、急躁、伤病',玄武:'暗昧、私情、失窃'};
+const JIN={11:0,2:3,5:6,8:9,1:4,4:7,7:10,10:1};
+const sh=(a,b)=>(a+1)%5===b,kk=(a,b)=>(a+2)%5===b,stg=(e,z)=>CSN[(z-CS0[e]+12)%12],YN='初二三四五上';
+function yStr(r,g,kong){
+  const mz=g.m[1],dz=g.d[1],me=ZEL[mz],de=ZEL[dz],e=r.el,z=r.z,N=[];let s=0;const add=(t,v)=>{N.push([t,v]);s+=v};
+  if(z===mz)add(`临月建 ${ZHI[mz]}，当令最旺`,2.5);
+  else if((z+6)%12===mz)add(`逢月破（月建 ${ZHI[mz]} 冲），眼下无力，出月或填实后可复`,-3);
+  else if(me===e)add(`与月建 ${ZHI[mz]} 同属${ELN[e]}，得令而旺`,2);
+  else if(sh(me,e))add(`月建 ${ZHI[mz]}${ELN[me]} 生之，为相`,1.5);
+  else if(sh(e,me))add(`去生月建，为休`,-.5);
+  else if(kk(e,me))add(`去克月建，为囚`,-1);
+  else add(`被月建 ${ZHI[mz]}${ELN[me]} 所克，为死`,-1.5);
+  if(z===dz)add(`临日辰 ${ZHI[dz]}，得日扶持`,2);
+  else if(sh(de,e))add(`日辰 ${ZHI[dz]}${ELN[de]} 生之`,1.5);
+  else if(de===e)add(`日辰 ${ZHI[dz]} 比扶`,1);
+  else if(kk(de,e))add(`被日辰 ${ZHI[dz]}${ELN[de]} 所克`,-1.5);
+  else if(sh(e,de))add('去生日辰，泄气',-.5);else add('去克日辰，耗力',-.3);
+  const st=stg(e,dz);
+  if(st==='长生'||st==='帝旺'||st==='临官')add(`${ELN[e]}在日辰 ${ZHI[dz]} 为${st}，有根`,.5);
+  else if(st==='墓')add(`入日墓（${ZHI[dz]}），受困难伸，逢冲墓之日方出`,-1);
+  else if(st==='绝')add(`临日辰为绝地`,-.8);
+  const strong=s>0;
+  if((z+6)%12===dz){if(r.mv)add('动而逢日冲，为冲散',-1);else if(strong)add('旺而逢日冲，为暗动，事情在暗中发动',.5);else add('衰而逢日冲，为日破，难有作为',-1.5)}
+  if((z+dz)%12===1){if(r.mv)add('动而逢日合，为合绊，事有牵制',-.5);else add('静而逢日合，为合起',.5)}
+  if(kong.includes(z)){if(r.mv)add('临旬空，但动不为空',0);else if(strong)add('旺而旬空，为假空，出空之后即可应验',-.5);else add('衰而旬空，为真空，所求易落空',-2)}
+  if(r.mv)add('发动，力量外显',.5);
+  const b=r.bq;
+  if(b){
+    if(JIN[z]===b.z)add(`化进神（${ZHI[z]}→${ZHI[b.z]}），越来越好`,1);else if(JIN[b.z]===z)add(`化退神（${ZHI[z]}→${ZHI[b.z]}），劲头渐弱`,-1);
+    if(b.z===z)add('伏吟（动而不变），停滞、内心忧闷',-.5);else if((b.z+6)%12===z)add('反吟（化出相冲之爻），事情反复',-.5);
+    if(sh(b.el,e))add(`化回头生（变出 ${ZHI[b.z]}${ELN[b.el]}）`,1.5);else if(kk(b.el,e))add(`化回头克（变出 ${ZHI[b.z]}${ELN[b.el]}），自伤`,-2);else if(sh(e,b.el))add(`化泄气（变出 ${ZHI[b.z]}${ELN[b.el]}）`,-.5);
+    if(kong.includes(b.z))add('化空，后劲落空',-1);if((b.z+6)%12===mz)add('化月破',-1);
+    const bs=stg(e,b.z);if(bs==='墓')add('化墓，事情被困住',-1);else if(bs==='绝')add('化绝，后继无力',-1.5);
+  }
+  return{s,N};
+}
+const yLine=r=>`${YN[r.i]}爻 ${r.qin} ${ZHI[r.z]}${ELN[r.el]}`;
+function yAnalyze(P,ci){
+  const{g,pal,kong}=P,rows=P.rows.map((r,i)=>({...r,i})),C=YCAT[ci]||YCAT[0],pe=pal.p.el,out={};let S=0;
+  const shi=rows.find(r=>r.shi),ying=rows.find(r=>r.ying),mvs=rows.filter(r=>r.mv);
+  const tq=C[1]==='世'?shi.qin:C[1],u=(pe+QN.indexOf(tq))%5,yq=QN[(QN.indexOf(tq)+4)%5],jq=QN[(QN.indexOf(tq)+3)%5],cq=QN[(QN.indexOf(tq)+2)%5];
+  const role=r=>r.qin===tq?'用神':r.qin===yq?'原神':r.qin===jq?'忌神':r.qin===cq?'仇神':'闲神';
+  let Y=null,fu=null;
+  if(C[1]==='世')Y=shi;
+  else{const c=rows.filter(r=>r.qin===tq);Y=c.find(r=>r.shi)||c.find(r=>r.mv&&!kong.includes(r.z))||c.find(r=>r.mv)||c.find(r=>!kong.includes(r.z))||c[0];out.two=c.length>1;
+    if(!Y){const t=pal.p,lines=[...t.b,...t.b].map((_,i)=>{const z=ZHI.indexOf((i<3?t.i:t.o)[i%3]);return{i,z,el:ZEL[z],gan:i<3?t.si:t.so,qin:QIN(pe,ZEL[z]),mv:false}});fu=lines.find(l=>l.qin===tq)}}
+  const T=Y||fu,st=yStr(T,g,kong);S+=st.s;out.Y=T;out.st=st;out.tq=tq;out.C=C;out.fu=fu;
+  if(fu){const fl=rows[fu.i],fx=[];
+    if(sh(fl.el,fu.el))fx.push(['飞神生伏神，得长生之助',1]);else if(sh(fu.el,fl.el))fx.push(['伏神去生飞神，泄气',-.5]);else if(kk(fl.el,fu.el))fx.push(['飞神克伏神，被压制难出',-1.5]);else if(kk(fu.el,fl.el))fx.push(['伏神克飞神，有力冲出',.5]);
+    if(kong.includes(fl.z)||(fl.z+6)%12===g.m[1]||(fl.z+6)%12===g.d[1])fx.push(['飞神空破或被冲，伏神容易透出',1]);
+    fx.push(['用神不上卦，事情有阻隔，需要等待或另寻门路',-1]);fx.forEach(x=>{st.N.push(x);S+=x[1]});out.fl=fl}
+  const eff=[];
+  const ym=mvs.find(r=>r.qin===yq),jm=mvs.find(r=>r.qin===jq);
+  mvs.forEach(r=>{if(r===Y)return;const rs=yStr(r,g,kong).s,weak=rs<-1.5;
+    if(sh(r.el,u)){const v=weak?.4:1.2;eff.push([`${yLine(r)} 发动来生用神${weak?'（但本身力弱）':''}`,v])}
+    else if(kk(r.el,u)){if(ym&&r===jm)eff.push([`${yLine(r)}（忌神）发动，但同时原神也动：忌神生原神、原神生用神，连续相生，反为吉`,1]);else{const v=weak?-.5:-1.5;eff.push([`${yLine(r)} 发动来克用神${weak?'（但本身力弱）':''}`,v])}}
+    else if(r.el===u)eff.push([`${yLine(r)} 发动，与用神比和相助`,.4]);
+    else if(sh(u,r.el))eff.push([`${yLine(r)} 发动，用神去生它，有所耗泄`,-.3])});
+  eff.forEach(x=>S+=x[1]);out.eff=eff;
+  const rel=[];
+  if(C[1]!=='世'&&Y){
+    if(Y.shi)rel.push(['用神持世：此事与你直接相关，把握较大',1]);
+    else if(sh(Y.el,shi.el)||(Y.z+shi.z)%12===1)rel.push(['用神生合世爻：所求之事主动向你靠拢',1]);
+    else if(kk(Y.el,shi.el))rel.push([tq==='妻财'?'财来克世：财来就我，得财之象':tq==='官鬼'?'官鬼克世：事情找上门，也带来压力':'用神克世：事来就我，但压力不小',tq==='妻财'?1:.3]);
+    else if(kk(shi.el,Y.el))rel.push(['世克用神：你对此事有掌控力',.5]);
+    else if(sh(shi.el,Y.el))rel.push(['世生用神：你付出较多，事情要你去追',-.3]);
+  }
+  const shs=yStr(shi,g,kong).s,yis=yStr(ying,g,kong).s;
+  if(kong.includes(shi.z)&&!shi.mv)rel.push(['世爻旬空：自己心意不定或信心不足',-.5]);
+  if(kong.includes(ying.z)&&!ying.mv)rel.push(['应爻旬空：对方或环境无心、情况不实',-.3]);
+  rel.push([sh(ying.el,shi.el)?'应生世：对方 / 环境对你有利':kk(ying.el,shi.el)?'应克世：对方 / 环境对你不利':sh(shi.el,ying.el)?'世生应：你主动付出，需求助于人':kk(shi.el,ying.el)?'世克应：你占主动':'世应比和：彼此平和，各有立场',sh(ying.el,shi.el)?.5:kk(ying.el,shi.el)?-.5:0]);
+  if(ci===12)rel.push([shs>yis?'世旺于应：你的气势胜过对方':'应旺于世：对方气势更强',shs>yis?1:-1]);
+  if(ci===6){const gu=rows.filter(r=>r.qin==='官鬼'),zs=rows.filter(r=>r.qin==='子孙');
+    if(gu.some(r=>r.mv))rel.push(['官鬼（病）发动：病势在发展',-1]);else if(gu.length&&gu.every(r=>kong.includes(r.z)))rel.push(['官鬼旬空：病情不重',.5]);
+    if(zs.some(r=>r.mv))rel.push(['子孙（医药）发动：药效好，利于治疗',1]);}
+  rel.forEach(x=>S+=x[1]);out.rel=rel;
+  const feat=[],L=P.ben.lines,LB=P.bg&&P.bg.lines,c6=l=>[0,1,2].every(i=>(l[i].z+6)%12===l[i+3].z),h6=l=>[0,1,2].every(i=>(l[i].z+l[i+3].z)%12===1);
+  const bc=c6(L),bh=h6(L);
+  if(bc)feat.push(['六冲卦：事情易散、难以长久；但久拖之事会很快有结果',-.5]);if(bh)feat.push(['六合卦：和合成就，事情容易谈成',.5]);
+  if(LB){if(bc&&h6(LB))feat.push(['六冲变六合：先难后成',.8]);if(bh&&c6(LB))feat.push(['六合变六冲：先合后散，有始无终',-1])}
+  if(pal.k===6)feat.push(['游魂卦：心神不定，多变动、多奔波',0]);if(pal.k===7)feat.push(['归魂卦：事情回到原点，不宜远行',0]);
+  if(!mvs.length)feat.push(['六爻安静：事情暂无大变动，以用神旺衰和日辰冲合来判断',0]);
+  else if(mvs.length===1)feat.push([`独发：${yLine(mvs[0])}独动，是这件事的关键`,0]);
+  else if(mvs.length>=4)feat.push(['多爻乱动：事情头绪多、变数大',-.3]);
+  if(!feat.length)feat.push([`${mvs.length} 爻发动，无六冲、六合、游魂、归魂等特殊卦象，以用神与动爻生克为准`,0]);
+  feat.forEach(x=>S+=x[1]);out.feat=feat;
+  out.mv=mvs.map(r=>({r,role:role(r)}));
+  const z=T.z,dz=g.d[1],when=[];
+  if(kong.includes(z)&&!T.mv)when.push(`用神旬空：出空之日应验，即逢 ${ZHI[z]} 日（填实）或 ${ZHI[(z+6)%12]} 日（冲空）`);
+  if((z+6)%12===g.m[1])when.push(`用神月破：出了本月，或逢 ${ZHI[z]} 日填实`);
+  if(stg(T.el,dz)==='墓')when.push(`用神入墓：逢 ${ZHI[(dz+6)%12]} 日冲开墓库`);
+  if(T.mv&&(z+dz)%12===1)when.push(`用神动而被合：逢 ${ZHI[(z+6)%12]} 日冲开`);
+  else if(T.mv)when.push(`用神发动：逢 ${ZHI[z]} 值日，或 ${ZHI[(13-z)%12]} 合日`);
+  else if(!when.length)when.push(st.s>0?`用神旺而静：逢 ${ZHI[(z+6)%12]} 日冲动之时`:`用神衰而静：等逢生扶之日（${ZHI.split('').filter((x,i)=>sh(ZEL[i],T.el)).join('、')} 日）`);
+  out.when=when;
+  out.S=S;out.lv=S>=3?0:S>=1?1:S>-1?2:S>-3?3:4;
+  return out;
+}
+function yaoReport(P,ci){
+  const A=yAnalyze(P,ci),C=A.C,lv=['吉','小吉','平','偏难','凶'][A.lv],cls=A.lv<2?' g':A.lv>2?' r':'';
+  const txt=C[2][A.lv<2?0:A.lv===2?1:2];
+  const li=(x)=>`<li><span class="sg${x[1]>0?' p':x[1]<0?' n':''}">${x[1]>0?'+':x[1]<0?'−':'·'}</span><span>${x[0]}</span></li>`;
+  const Y=A.Y,yname=A.fu?`伏神 ${A.tq} ${A.fu.gan}${ZHI[A.fu.z]}${ELN[A.fu.el]}（伏在${YN[A.fu.i]}爻 ${A.fl.qin} ${ZHI[A.fl.z]}${ELN[A.fl.el]} 之下）`:`${YN[Y.i]}爻 ${Y.qin} ${Y.gan}${ZHI[Y.z]}${ELN[Y.el]}${Y.shi?'（持世）':Y.ying?'（临应）':''}`;
+  return`<div class="ya">
+   <div class="box yv"><div><span class="dim" style="font-size:14px">${C[0]} · 总断</span><br><b class="serif">${lv}</b><span class="tag${cls}">${txt}</span></div>
+   <p>取 <b>${C[1]==='世'?'世爻':A.tq}</b> 为用神：${yname}${(A.fu?A.fl:Y).shen?`，${A.fu?'飞神':''}临${(A.fu?A.fl:Y).shen}（${SHM[(A.fu?A.fl:Y).shen]}）`:''}。${A.two?'用神两现，取持世或发动的那一爻。':''}</p></div>
+   <div class="box"><h4>用神旺衰</h4><ul class="yl">${A.st.N.map(li).join('')}</ul></div>
+   ${A.eff.length||A.mv.length?`<div class="box"><h4>动爻</h4><ul class="yl">${A.mv.map(({r,role})=>`<li><span class="sg">·</span><span>${yLine(r)} 临${r.shen}发动，为<b>${role}</b>，化出 ${r.bq.qin} ${ZHI[r.bq.z]}${ELN[r.bq.el]}<span class="dim">（${r.shen}：${SHM[r.shen]}）</span></span></li>`).join('')}${A.eff.map(li).join('')}</ul></div>`:''}
+   <div class="box"><h4>世应与用神</h4><ul class="yl">${A.rel.map(li).join('')}</ul></div>
+   <div class="box"><h4>卦象</h4><ul class="yl">${A.feat.map(li).join('')}</ul></div>
+   <div class="box"><h4>应期参考</h4><ul class="yl">${A.when.map(t=>`<li><span class="sg">·</span><span>${t}</span></li>`).join('')}<li class="dim"><span class="sg">·</span><span>近事看日，远事看月；以上只是按规则推算的参考。</span></li></ul></div>
+  </div>`;
 }
 
 /* ---------- card rendering ---------- */
@@ -599,15 +725,17 @@ const coinsHTML=c=>`<div class="coins">${c.map(x=>`<div class="coin">${x===3?'�
 const toss=()=>{const c=[0,0,0].map(()=>rnd(2)?3:2);return{c,v:c.reduce((a,b)=>a+b,0)}};
 const yDraw=()=>{
   const names=['初','二','三','四','五','上'];
-  if(yv.length===6){$('#yTable').innerHTML=panHTML(paipan(yv,new Date()),$('#yq').value.trim());return}
+  if(yv.length===6){$('#yTable').innerHTML=panHTML(paipan(yv,new Date()),$('#yq').value.trim(),+$('#ycat').value);return}
   $('#yTable').innerHTML=(ycoins?coinsHTML(ycoins):'<div class="coins dim">点「摇一次」</div>')+
    `<p class="hint">${yv.length?`已得${names[yv.length-1]}爻：${{6:'老阴 ×',7:'少阳',8:'少阴',9:'老阳 ○'}[yv[yv.length-1]]}`:'从初爻开始'}</p>`+
    `<div style="display:flex;flex-direction:column-reverse;align-items:center;gap:10px">${yv.map(v=>yaoHTML(v===7||v===9,v===6||v===9)).join('')}</div>`;
 };
-const yDone=()=>{if(yv.length===6){$('#ygo').disabled=$('#yall').disabled=true;save({k:'liuyao',q:$('#yq').value.trim(),v:yv.slice()})}};
+const yDone=()=>{if(yv.length===6){$('#ygo').disabled=$('#yall').disabled=true;save({k:'liuyao',q:$('#yq').value.trim(),v:yv.slice(),cat:+$('#ycat').value})}};
 $('#ygo').onclick=()=>{if(yv.length>=6)return;const t=toss();ycoins=t.c;yv.push(t.v);yDraw();yDone()};
 $('#yall').onclick=()=>{while(yv.length<6)yv.push(toss().v);yDraw();yDone()};
 $('#yreset').onclick=()=>{yv=[];ycoins=null;$('#ygo').disabled=$('#yall').disabled=false;yDraw()};
+$('#ycat').innerHTML=YCAT.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('');
+$('#ycat').onchange=()=>{if(yv.length===6){yDraw();const h=store.get();if(h[0]&&h[0].k==='liuyao'&&h[0].v.join()===yv.join()){h[0].cat=+$('#ycat').value;store.set(h)}}};
 yDraw();
 
 /* ---------- bazi ---------- */
@@ -855,7 +983,7 @@ function hist(){
   document.querySelectorAll('#hist details').forEach(el=>el.addEventListener('toggle',()=>{const box=el.querySelector('[data-h]'),x=h[+box.dataset.h];if(!el.open||box.innerHTML)return;
     if(x.k==='tarot'){const S=TSP[x.sp];box.innerHTML=slotsHTML(S.p,x.c,p=>tCard(TAROT[p.id],p.rev))+tReading(S,x.c,'')}
     else if(x.k==='lenormand'){const rec={...x,sp:typeof x.sp==='number'?OLDSP[x.sp]:x.sp,sys:x.sys||40,q:''};box.innerHTML=lLayout(rec)+lReading(rec)}
-    else box.innerHTML=panHTML(paipan(x.v,new Date(x.t)),'')}));
+    else box.innerHTML=panHTML(paipan(x.v,new Date(x.t)),'',x.cat||0)}));
 }
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(!b.classList.contains('ok')){document.querySelectorAll('.hdel.ok').forEach(x=>{x.classList.remove('ok');x.textContent='删除'});b.classList.add('ok');b.textContent='确认删除';return}
