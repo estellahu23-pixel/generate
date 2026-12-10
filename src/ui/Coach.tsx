@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { analyzePostflop, buildReport, Decision, LEAKS, Report } from '../coach/coach';
+import { loadCache, saveCache } from '../coach/cache';
+export { postflopFor } from '../coach/cache';
 import { SPOT_BY_ID } from '../gto/ranges';
 import type { HandRecord } from '../storage';
 import type { RangeFocus } from './Ranges';
@@ -73,29 +75,6 @@ export function CoachSummary({ decisions }: { decisions: Decision[] }) {
 
 // ---------------- Postflop cache ----------------
 // Postflop grading runs an equity simulation per decision, so the results are kept per hand id.
-
-const CACHE_KEY = 'poker.coach.v2';
-type Cache = Record<string, Decision[]>;
-function loadCache(): Cache {
-  localStorage.removeItem('poker.coach.v1'); // graded before bets and checks were
-  try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; }
-}
-function saveCache(c: Cache, ids: Set<string>) {
-  // Drop entries for hands that were deleted.
-  const kept: Cache = {};
-  for (const id of Object.keys(c)) if (ids.has(id)) kept[id] = c[id];
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(kept)); } catch { /* full: fine, it is only a cache */ }
-}
-
-/** Postflop decisions for a single hand, from the cache or computed now. */
-export function postflopFor(h: HandRecord): Decision[] {
-  const c = loadCache();
-  if (c[h.id]) return c[h.id];
-  const ds = analyzePostflop(h);
-  c[h.id] = ds;
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* ignore */ }
-  return ds;
-}
 
 /** Computes the postflop cache for every hand in small slices so the page stays responsive. */
 export function usePostflop(hands: HandRecord[]) {

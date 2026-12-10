@@ -4,7 +4,7 @@ import { Answer, grade } from '../gto/drill';
 import { whyLines } from '../gto/explain';
 import { SPOT_BY_ID } from '../gto/ranges';
 import type { HandRecord } from '../storage';
-import type { Decision } from './coach';
+import { analyze, ctxFromRecord, Decision } from './coach';
 
 /*
  * 用我的牌出题: every decision the coach marked as a mistake in your own hands, stopped at that
@@ -132,6 +132,13 @@ export function spotFrom(h: HandRecord, d: Decision): MySpot | null {
   };
 }
 
+/** Every graded decision of a hand, preflop (cheap) plus the postflop ones given, in order. */
+export function allDecisions(h: HandRecord, post: Decision[] = []): Decision[] {
+  return [...analyze(ctxFromRecord(h), false), ...post].sort((a, b) => a.index - b.index);
+}
+
+export const isRight = (s: MySpot, c: Choice) => s.correct.includes(c) || s.accept.includes(c);
+
 /** All the mistakes in these hands that can be asked again, newest hand first. */
 export function collectSpots(hands: HandRecord[], decisions: (h: HandRecord) => Decision[]): MySpot[] {
   const out: MySpot[] = [];
@@ -147,8 +154,11 @@ export function collectSpots(hands: HandRecord[], decisions: (h: HandRecord) => 
 
 // ---------------- Progress ----------------
 
-/** Counters and the last result only, so two devices merge cleanly (counts add up). */
-export interface SpotProgress { right: number; wrong: number; lastOk: boolean }
+/**
+ * Counters and the last result only, so two devices merge cleanly (counts add up).
+ * `carded`: the spot has been put in the review deck once, so it is not added again after it is learned.
+ */
+export interface SpotProgress { right: number; wrong: number; lastOk: boolean; carded?: boolean }
 const KEY = 'poker.mySpots.v1';
 export function loadProgress(): Record<string, SpotProgress> {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }

@@ -2,7 +2,9 @@ import { cardsFor, loadDrillStats, nextQuestion, Question } from '../gto/drill';
 import { SpotKind, SPOT_BY_ID } from '../gto/ranges';
 import { nextPQuestion, PQuestion, PType } from '../postflop/drills';
 import { dayKey } from './log';
-import { ReviewItem } from './srs';
+import type { MySpot } from '../coach/myhands';
+import { resolveMine } from './record';
+import { dropReview, ReviewItem } from './srs';
 
 /*
  * A training session is a list of slots, built up front, turned into questions one at a time.
@@ -13,7 +15,8 @@ export type Why = 'review' | 'focus' | 'leak' | 'mix';
 export type Slot = { why: 'review'; item: ReviewItem } | { why: Exclude<Why, 'review'>; key: string };
 export type Asked =
   | { kind: 'range'; q: Question; reviewId?: string }
-  | { kind: 'post'; q: PQuestion; reviewId?: string };
+  | { kind: 'post'; q: PQuestion; reviewId?: string }
+  | { kind: 'mine'; spot: MySpot; reviewId?: string };
 
 export interface Session {
   day: string;
@@ -26,6 +29,8 @@ export interface Session {
   current: Asked | null;
   /** The current question was answered (survives a reload). */
   answered?: boolean;
+  /** Your choice on a 'mine' question, kept so a re-render shows the answer. */
+  picked?: string;
   paused?: boolean;
 }
 
@@ -68,6 +73,13 @@ export function ask(slot: Slot, rng: Rng = Math.random): Asked {
   if (slot.why === 'review') {
     const it = slot.item;
     if (it.kind === 'post') return { kind: 'post', q: it.q, reviewId: it.id };
+    if (it.kind === 'mine') {
+      const spot = resolveMine(it);
+      if (spot) return { kind: 'mine', spot, reviewId: it.id };
+      // The hand was deleted: drop the card and ask something else in its place.
+      dropReview(it.id);
+      return { kind: 'post', q: nextPQuestion(['potodds'], rng) };
+    }
     const q = nextQuestion({ kinds: ALL_KINDS, pool: 'all', spotId: it.spotId }, loadDrillStats(), null, rng);
     // Same spot and hand; nextQuestion picks the hand at random, so set it and deal matching cards.
     return { kind: 'range', q: { ...q, hand: it.hand, cards: cardsFor(it.hand, rng) }, reviewId: it.id };
@@ -98,5 +110,5 @@ export const KEY_NAMES: Record<string, string> = {
   'post:potodds': 'Pot Odds', 'post:mdf': 'MDF', 'post:bluff': '诈唬比例', 'post:callfold': '跟还是弃', 'post:board': '牌面优势',
   'post:riversize': '河牌下注尺寸', 'post:equity': '胜率直觉', 'post:cbet': '翻牌 C-bet', 'post:vscbet': '面对 C-bet', 'post:exploit': '对手调整',
   'post:turncard': '转牌好坏', 'post:barrel': '转牌第二枪', 'post:vsbarrel': '面对第二枪',
-  'post:handname': '认牌型', 'post:draw': '认听牌', 'post:oppread': '认对手', 'post:readrange': '读范围',
+  'mine': '自己手牌的错题', 'post:handname': '认牌型', 'post:draw': '认听牌', 'post:oppread': '认对手', 'post:readrange': '读范围',
 };

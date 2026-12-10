@@ -142,7 +142,12 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
         savedHand.current = game.handNo;
         const rec = recordFromGame(game, styles);
         addHand(rec);
-        learnFromHand(rec);
+        // Postflop decisions the coach already graded during the hand are reused; otherwise graded now, off the click.
+        const post = settings.coach && graded.current.hand === game.handNo
+          ? [...graded.current.byIndex.entries()].filter(([i, d]) => d && game.actions[i].street !== 'preflop').map(([, d]) => d!)
+          : undefined;
+        const allPost = !!post && game.actions.every((a, i) => a.seat !== 0 || a.street === 'preflop' || a.type === 'post' || graded.current.byIndex.has(i));
+        setTimeout(() => learnFromHand(rec, allPost ? post : undefined), 0);
         setStacks(game.players.map((p) => p.stack));
         setSession((s) => ({ hands: s.hands + 1, net: s.net + game.result!.net[0] }));
         setHudAll((h) => ({ key: handKey, hud: addToHud(h.key === handKey ? h.hud : {}, game) }));

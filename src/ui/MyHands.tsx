@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { analyze, ctxFromRecord, Decision } from '../coach/coach';
-import { Choice, collectSpots, isFixed, loadProgress, MySpot, saveProgress, SpotProgress } from '../coach/myhands';
+import { allDecisions, Choice, collectSpots, isFixed, isRight, loadProgress, MySpot, SpotProgress } from '../coach/myhands';
 import type { HandRecord } from '../storage';
-import { logAnswer } from '../train/log';
+import { cardSpots, recordMine } from '../train/record';
 import { usePostflop } from './Coach';
 import { CardRow } from './questions';
 
@@ -17,9 +16,11 @@ export default function MyHands({ hands, onOpenHand }: { hands: HandRecord[]; on
   const post = usePostflop(hands);
   const computing = post.done < hands.length;
   const spots = useMemo(
-    () => collectSpots(hands, (h) => [...analyze(ctxFromRecord(h), false), ...(post.map.get(h.id) ?? [])].sort((a: Decision, b: Decision) => a.index - b.index)),
+    () => collectSpots(hands, (h) => allDecisions(h, post.map.get(h.id))),
     [hands, post.map],
   );
+  // Every mistake found here also goes into the review deck (once), so the daily session brings it back.
+  useEffect(() => { if (!computing && cardSpots(spots)) setProgress(loadProgress()); }, [spots, computing]);
   const [progress, setProgress] = useState<Record<string, SpotProgress>>(loadProgress);
   const [showFixed, setShowFixed] = useState(false);
   const todo = spots.filter((s) => !isFixed(progress[s.id]));
@@ -33,14 +34,8 @@ export default function MyHands({ hands, onOpenHand }: { hands: HandRecord[]; on
   const answer = useCallback((c: Choice) => {
     if (!cur || picked) return;
     setPicked(c);
-    const ok = cur.correct.includes(c) || cur.accept.includes(c);
-    logAnswer('mine', ok);
-    setProgress((p) => {
-      const o = p[cur.id] ?? { right: 0, wrong: 0, lastOk: false };
-      const n = { ...p, [cur.id]: { right: o.right + (ok ? 1 : 0), wrong: o.wrong + (ok ? 0 : 1), lastOk: ok } };
-      saveProgress(n);
-      return n;
-    });
+    recordMine(cur, c);
+    setProgress(loadProgress());
   }, [cur, picked]);
 
   const next = useCallback(() => {
@@ -52,25 +47,12 @@ export default function MyHands({ hands, onOpenHand }: { hands: HandRecord[]; on
     setPicked(null);
   }, [cur, pool, progress, showFixed]);
 
-  useEffect(() => {
-    if (!cur) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, select, textarea')) return;
-      if (!picked) {
-        const n = Number(e.key);
-        if (n >= 1 && n <= cur.options.length) answer(cur.options[n - 1].key);
-      } else if (e.key === 'Enter' || e.key === 'n') { e.preventDefault(); next(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [cur, picked, answer, next]);
-
   const pre = spots.filter((s) => s.street === 'preflop').length;
   const head = (
     <section className="panel my-head">
       <div>
         <h3>用你自己的手牌出题</h3>
-        <p className="muted">教练在你的手牌里标了「有问题」的决定，会停在当时那一步让你重新选。答对两次就算改掉了。</p>
+        <p className="muted">教练在你的手牌里标了「有问题」的决定，会停在当时那一步让你重新选。答对两次就算改掉了。这些题也会进复习卡，在「今日训练」里按 1 → 3 → 7 天的间隔再出。</p>
       </div>
       <div className="my-progress">
         <div><b>{todo.length}</b><span>待重练</span></div>
@@ -108,17 +90,29 @@ export default function MyHands({ hands, onOpenHand }: { hands: HandRecord[]; on
   );
 }
 
-function SpotCard({ s, picked, progress, onAnswer, onNext, onOpenHand }: {
+export function SpotCard({ s, picked, progress, onAnswer, onNext, onOpenHand, tag, nextLabel = '下一题' }: {
   s: MySpot; picked: Choice | null; progress?: SpotProgress;
-  onAnswer: (c: Choice) => void; onNext: () => void; onOpenHand: (id: string) => void;
+  onAnswer: (c: Choice) => void; onNext: () => void; onOpenHand?: (id: string) => void;
+  tag?: React.ReactNode; nextLabel?: string;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, select, textarea')) return;
+      if (picked === null) {
+        const n = Number(e.key);
+        if (n >= 1 && n <= s.options.length) onAnswer(s.options[n - 1].key);
+      } else if (e.key === 'Enter' || e.key === 'n') { e.preventDefault(); onNext(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [s, picked, onAnswer, onNext]);
   const h = s.hand;
-  const ok = picked !== null && (s.correct.includes(picked) || s.accept.includes(picked));
+  const ok = picked !== null && isRight(s, picked);
   const label = (c: Choice) => s.options.find((o) => o.key === c)?.label ?? c;
   return (
     <section className="panel drill-card my-card">
       <div className="drill-meta">
-        <span className="drill-tag">{h.source === 'manual' ? '实战' : '模拟牌桌'} · {SN[s.street]}</span>
+        <span className="drill-tag">{tag}{h.source === 'manual' ? '实战' : '模拟牌桌'} · {SN[s.street]}</span>
         <span className="muted">{new Date(h.time).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {h.players.length} 人桌 · 你在 {s.pos}{progress ? ` · 重练过 ${progress.right + progress.wrong} 次` : ''}</span>
       </div>
       <ul className="my-context">
@@ -150,8 +144,8 @@ function SpotCard({ s, picked, progress, onAnswer, onNext, onOpenHand }: {
           <div className="pf-formula">当时你选了 {label(s.actual)}，教练标了「有问题」{s.street !== 'preflop' && s.d.equity !== undefined && s.d.need !== undefined ? `：胜率 ${Math.round(s.d.equity * 100)}%，需要 ${Math.round(s.d.need * 100)}%` : ''}。</div>
           <ul className="why-list">{s.explain.map((l) => <li key={l}>{l}</li>)}</ul>
           <div className="drill-next">
-            <button className="primary" onClick={onNext} ref={(el) => el?.focus({ preventScroll: true })}>下一题 <kbd>Enter</kbd></button>
-            <button className="link" onClick={() => onOpenHand(h.id)}>看这手牌的完整回放</button>
+            <button className="primary" onClick={onNext} ref={(el) => el?.focus({ preventScroll: true })}>{nextLabel} <kbd>Enter</kbd></button>
+            {onOpenHand && <button className="link" onClick={() => onOpenHand(h.id)}>看这手牌的完整回放</button>}
           </div>
         </div>
       )}

@@ -102,7 +102,7 @@ export default function ManualEntry({ onCancel, onSaved }: { onCancel: () => voi
     try {
       const rec = toRecord(draft, built);
       addHand(rec);
-      learnFromHand(rec);
+      setTimeout(() => learnFromHand(rec), 0);
       localStorage.removeItem(DRAFT_KEY);
       onSaved(rec.id);
     } catch (e) {

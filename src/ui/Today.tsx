@@ -6,7 +6,10 @@ import { loadHands } from '../storage';
 import { ask, buildDailyPlan, focusPlan, KEY_NAMES, loadSession, newSession, saveSession, Session, Slot } from '../train/daily';
 import { addDays, byDay, dayKey, loadGoal, loadLog, saveGoal, streak } from '../train/log';
 import { evaluatePath, focusKeys, PathCtx, Req, STAGES, unlockedKeys } from '../train/path';
-import { recordPost, recordRange } from '../train/record';
+import { cardSpots, recordMine, recordPost, recordRange } from '../train/record';
+import { allDecisions, Choice, collectSpots } from '../coach/myhands';
+import { cachedPostflop } from '../coach/cache';
+import { SpotCard } from './MyHands';
 import { dueItems, INTERVALS, loadReviews } from '../train/srs';
 import { PostflopQuestionCard, RangeQuestionCard } from './questions';
 
@@ -48,6 +51,14 @@ export default function Today({ onGo, onLearn }: { onGo: (t: GoTab) => void; onL
     return () => window.removeEventListener('poker-train', on);
   }, []);
   const setSession = useCallback((s: Session | null) => { saveSession(s); setSessionState(s); }, []);
+  // Mistakes in your own hands that are not in the review deck yet (hands saved before this existed, or
+  // synced from another device). Preflop is cheap; postflop only where the coach already graded the hand.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (cardSpots(collectSpots(loadHands().slice(-500), (h) => allDecisions(h, cachedPostflop(h))))) setTick((x) => x + 1);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const log = useMemo(loadLog, [tick, session]);
@@ -78,6 +89,7 @@ export default function Today({ onGo, onLearn }: { onGo: (t: GoTab) => void; onL
   );
   const mix = { review: 0, focus: 0, leak: 0, mix: 0 };
   for (const s of plan) mix[s.why]++;
+  const mine = plan.filter((s) => s.why === 'review' && s.item.kind === 'mine').length;
 
   const startDaily = () => setSession(newSession('今日训练', plan, true));
   const startFocus = (label: string, keys: string[]) => setSession(newSession(`专练：${label}`, focusPlan(keys, 20), false));
@@ -117,7 +129,7 @@ export default function Today({ onGo, onLearn }: { onGo: (t: GoTab) => void; onL
             <div className="meter"><div className="meter-fill" style={{ width: `${Math.min(100, (todayN / goal) * 100)}%` }} /></div>
           </div>
           <ul className="plan-mix">
-            {mix.review > 0 && <li><b>{mix.review}</b> 道复习（到期的错题）</li>}
+            {mix.review > 0 && <li><b>{mix.review}</b> 道复习（到期的错题{mine > 0 ? `，其中 ${mine} 道来自你自己的手牌` : ''}）</li>}
             {mix.leak > 0 && <li><b>{mix.leak}</b> 道你的漏洞：{SPOT_BY_ID.get(leak!)?.title}</li>}
             {mix.focus > 0 && <li><b>{mix.focus}</b> 道当前阶段：{[...new Set(focusKeys(path))].map((k) => KEY_NAMES[k]).join('、')}</li>}
             {mix.mix > 0 && <li><b>{mix.mix}</b> 道综合（已学过的内容）</li>}
@@ -149,7 +161,7 @@ export default function Today({ onGo, onLearn }: { onGo: (t: GoTab) => void; onL
             ))}
           </div>
           <p className="muted review-note">
-            答错的题（包括牌桌上教练发现的翻前错误）会进复习卡，第二天再出。答对一次就隔得更久：1 → 3 → 7 → 14 → 30 天，最后一次答对就算学会了；中间答错会回到 1 天。
+            答错的题，以及教练在你自己手牌里（模拟牌桌和实战录入）标了「有问题」的决定，都会进复习卡，第二天再出。答对一次就隔得更久：1 → 3 → 7 → 14 → 30 天，最后一次答对就算学会了；中间答错会回到 1 天。
           </p>
           {due.length > 0 && <button onClick={startReview}>只复习到期的 {Math.min(due.length, 50)} 题</button>}
         </section>
@@ -274,7 +286,12 @@ function Runner({ s, setS, streakNow, goal, todayN }: {
     const added = recordPost(s.current.q, ok, s.current.reviewId);
     setS({ ...s, ok: s.ok + (ok ? 1 : 0), added: s.added + (added ? 1 : 0), answered: true, current: s.current });
   }, [s, setS]);
-  const next = useCallback(() => setS({ ...s, i: s.i + 1, current: null, answered: false }), [s, setS]);
+  const onMine = useCallback((c: Choice) => {
+    if (!s.current || s.current.kind !== 'mine') return;
+    const r = recordMine(s.current.spot, c, s.current.reviewId);
+    setS({ ...s, ok: s.ok + (r.ok ? 1 : 0), added: s.added + (r.added ? 1 : 0), answered: true, current: s.current, picked: c });
+  }, [s, setS]);
+  const next = useCallback(() => setS({ ...s, i: s.i + 1, current: null, answered: false, picked: undefined }), [s, setS]);
 
   const n = s.slots.length;
   const bar = (
@@ -326,7 +343,7 @@ function Runner({ s, setS, streakNow, goal, todayN }: {
 
   const cur = s.current;
   const slot = s.slots[s.i];
-  const tag = <span className={`why-chip why-${slot.why}`}>{WHY[slot.why]}</span>;
+  const tag = <span className={`why-chip why-${slot.why}`}>{slot.why === 'review' && slot.item.kind === 'mine' ? '复习 · 你的牌' : WHY[slot.why]}</span>;
   const last = s.i === n - 1;
   return (
     <div className="today">
@@ -334,6 +351,10 @@ function Runner({ s, setS, streakNow, goal, todayN }: {
       <div className="session-card">
         {cur?.kind === 'range' && (
           <RangeQuestionCard key={`${s.i}`} q={cur.q} tag={tag} onAnswer={onRange} onNext={next} nextLabel={last ? '完成' : '下一题'} />
+        )}
+        {cur?.kind === 'mine' && (
+          <SpotCard key={`${s.i}`} s={cur.spot} picked={(s.picked as Choice | undefined) ?? null} onAnswer={onMine} onNext={next}
+            tag={<>{tag} </>} nextLabel={last ? '完成' : '下一题'} />
         )}
         {cur?.kind === 'post' && (
           <PostflopQuestionCard key={`${s.i}`} q={cur.q} tag={tag} onAnswer={onPost} onNext={next} nextLabel={last ? '完成' : '下一题'} />
