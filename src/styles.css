@@ -1237,3 +1237,55 @@ kbd { font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 600; 
 .why-list { margin: var(--s2) 0 0; padding-left: 1.1em; display: grid; gap: var(--s1); font-size: var(--fs-sm); line-height: 1.7; }
 .why-list li::marker { color: var(--accent); }
 @media (max-width: 640px) { .drill-meta { flex-wrap: wrap; } .my-progress { gap: var(--s4); } }
+
+/* 线下记账 */
+.sessions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.ses-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); flex-wrap: wrap; }
+.ses-head h2 { margin: 0 0 var(--s1); }
+.ses-head p { margin: 0; max-width: 60ch; }
+.ses-tools { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.ses-cur { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.ses-empty { margin: 0; }
+.ses-form { display: grid; gap: var(--s3); }
+.ses-form h3, .ses-form > p { margin: 0; }
+.ses-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.ses-result { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ses-live { display: grid; gap: var(--s2); border-color: var(--accent); }
+.ses-live-head { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.ses-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.ses-live-buy { font-variant-numeric: tabular-nums; }
+.ses-live-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.ses-live-actions input { font: inherit; font-size: var(--fs-ui); width: 140px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--fg); }
+.ses-stats { margin-bottom: 0; }
+.stat-value.pos { color: var(--success); }
+.stat-value.neg { color: var(--error); }
+.ses-chart h3, .ses-group h3, .ses-list h3 { margin: 0 0 var(--s3); }
+.ses-plot { position: relative; width: 100%; }
+.ses-plot svg { display: block; touch-action: pan-y; }
+.ses-grid { stroke: var(--border); stroke-width: 1; }
+.ses-zero { stroke: var(--border-strong); stroke-width: 1.5; }
+.ses-axis { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.ses-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ses-cross { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.ses-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.ses-tip { position: absolute; transform: translateX(-50%); pointer-events: none; display: grid; gap: 2px; padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-sm); font-size: var(--fs-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ses-tip em { font-style: normal; font-weight: 600; }
+.ses-conf p { margin: 0; }
+.ses-conf p + p { margin-top: var(--s2); font-size: var(--fs-sm); }
+p.ses-conf { margin: 0; font-size: var(--fs-sm); }
+.ses-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s4); align-items: start; }
+.ses-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ses-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: var(--fs-xs); padding: 0 var(--s2) var(--s2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ses-table td { padding: var(--s2); border-bottom: 1px solid var(--border); vertical-align: top; }
+.ses-table tr:last-child td { border-bottom: 0; }
+.ses-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ses-table th:first-child, .ses-table td:first-child { padding-left: 0; }
+.ses-tags { display: block; font-size: var(--fs-xs); color: var(--muted); }
+.ses-note { font-size: var(--fs-xs); margin: var(--s3) 0 0; }
+.ses-scroll { overflow-x: auto; }
+.ses-list .ses-table { min-width: 640px; }
+@media (max-width: 640px) {
+  .ses-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ses-row { grid-template-columns: 1fr; }
+  .ses-tools { width: 100%; }
+}

@@ -6,14 +6,15 @@ import Postflop from './ui/Postflop';
 import Ranges, { RangeFocus } from './ui/Ranges';
 import Rules from './ui/Rules';
 import Opponents from './ui/Opponents';
+import Sessions from './ui/Sessions';
 import Today, { markVisited } from './ui/Today';
 import SyncButton from './ui/Sync';
 import { SYNC_AVAILABLE } from './sync/sync';
 
 declare const __SINGLE_FILE__: boolean;
 
-type Tab = 'today' | 'play' | 'history' | 'opponents' | 'ranges' | 'postflop' | 'equity' | 'rules';
-const TABS: Tab[] = ['today', 'play', 'history', 'opponents', 'ranges', 'postflop', 'equity', 'rules'];
+type Tab = 'today' | 'play' | 'history' | 'sessions' | 'opponents' | 'ranges' | 'postflop' | 'equity' | 'rules';
+const TABS: Tab[] = ['today', 'play', 'history', 'sessions', 'opponents', 'ranges', 'postflop', 'equity', 'rules'];
 const TAB_KEY = 'poker.tab.v1';
 const loadTab = (): Tab => {
   const t = localStorage.getItem(TAB_KEY) as Tab | null;
@@ -58,6 +59,7 @@ export default function App() {
           <button className={tab === 'today' ? 'active' : ''} onClick={() => setTab('today')}>今日</button>
           <button className={tab === 'play' ? 'active' : ''} onClick={() => setTab('play')}>牌桌</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>手牌记录</button>
+          <button className={tab === 'sessions' ? 'active' : ''} onClick={() => setTab('sessions')}>线下记账</button>
           <button className={tab === 'opponents' ? 'active' : ''} onClick={() => setTab('opponents')}>对手笔记</button>
           <button className={tab === 'ranges' ? 'active' : ''} onClick={() => setTab('ranges')}>GTO 范围</button>
           <button className={tab === 'postflop' ? 'active' : ''} onClick={() => setTab('postflop')}>翻后训练</button>
@@ -83,6 +85,7 @@ export default function App() {
         <div hidden={tab !== 'play'}><PlayTable onHandSaved={bump} onOpenRange={openRange} /></div>
         {tab === 'today' && <Today onGo={setTab} onLearn={openGuide} />}
         {tab === 'history' && <History version={version} onChange={bump} onOpenEquity={openEquity} onOpenRange={openRange} />}
+        {tab === 'sessions' && <Sessions />}
         {tab === 'opponents' && <Opponents />}
         {tab === 'ranges' && <Ranges focus={focus} onLearn={openGuide} />}
         {tab === 'postflop' && <Postflop onLearn={openGuide} />}
