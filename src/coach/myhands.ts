@@ -92,13 +92,17 @@ export function spotFrom(h: HandRecord, d: Decision): MySpot | null {
   if (a.street === 'preflop') {
     const spot = d.spotId ? SPOT_BY_ID.get(d.spotId) : undefined;
     if (!spot || !d.hand) return null;
-    const open = spot.kind === 'rfi' || spot.kind === 'rfi9';
-    const options: MySpot['options'] = [
-      { key: 'fold', label: 'Fold' },
-      { key: 'call', label: open ? 'Limp' : spot.callLabel },
-      { key: 'raise', label: spot.raiseLabel },
-    ];
-    const verdict = (c: Choice) => (open && c === 'call' ? 'wrong' : grade(spot, d.hand!, c as Answer));
+    const open = spot.kind === 'rfi' || spot.kind === 'rfi9' || spot.kind === 'push';
+    // Facing an all-in there is nothing to raise: Fold or Call (the chart keeps its calls as the raise action).
+    const cp = spot.kind === 'callpush';
+    const options: MySpot['options'] = cp
+      ? [{ key: 'fold', label: 'Fold' }, { key: 'call', label: 'Call' }]
+      : [
+        { key: 'fold', label: 'Fold' },
+        { key: 'call', label: open ? 'Limp' : spot.callLabel },
+        { key: 'raise', label: spot.raiseLabel },
+      ];
+    const verdict = (c: Choice) => (open && c === 'call' ? 'wrong' : grade(spot, d.hand!, (cp && c === 'call' ? 'raise' : c) as Answer));
     const correct = options.map((o) => o.key).filter((k) => verdict(k) === 'correct');
     const accept = options.map((o) => o.key).filter((k) => verdict(k) === 'mixed');
     if (!correct.length) return null;

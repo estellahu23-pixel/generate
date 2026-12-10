@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Drill from './Drill';
 import { WhyList } from './questions';
 import { whyLines } from '../gto/explain';
-import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, LIVE_KINDS, Position, PUSH_STACKS, SHORT_KINDS, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
+import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, DEPTH_KINDS, LIVE_KINDS, Position, PUSH_STACKS, SHORT_KINDS, SPOT_BY_ID, Spot, SpotKind, SPOTS, spotTotals } from '../gto/ranges';
 
 /** Open the ranges tab on a spot; drill=true opens the drill locked to that spot. */
 /** practice: open the drill unlocked (the chart kinds to use were stored with focusDrillKinds). */
@@ -86,15 +86,15 @@ export default function Ranges({ focus, onLearn }: { focus: RangeFocus | null; o
 
   const spot = SPOT_BY_ID.get(spotId)!;
   const totals = useMemo(() => spotTotals(spot), [spot]);
-  const sameKind = SPOTS.filter((s) => s.kind === spot.kind);
+  const sameKind = SPOTS.filter((s) => s.kind === spot.kind && s.depth === spot.depth);
   const heroes = [...new Set(sameKind.map((s) => s.hero))];
   const villains = spot.kind === 'vsOpen' || spot.kind === 'callpush'
     ? [...new Set(sameKind.filter((s) => s.hero === spot.hero).map((s) => s.villain!))] : [];
   const short = spot.stack !== undefined;
 
   /** Switch chart, keeping whatever of the current choice still applies (position, opener, stack, ante). */
-  const pick = (kind: SpotKind, hero?: Position, villain?: Position, stack = spot.stack, ante = spot.ante) => {
-    let list = SPOTS.filter((s) => s.kind === kind);
+  const pick = (kind: SpotKind, hero?: Position, villain?: Position, stack = spot.stack, ante = spot.ante, depth = spot.depth) => {
+    let list = SPOTS.filter((s) => s.kind === kind && (!DEPTH_KINDS.includes(kind) || s.depth === depth));
     if (list[0].stack !== undefined) {
       const st = stack ?? 10;
       list = list.filter((s) => s.stack === st && !!s.ante === !!ante);
@@ -163,6 +163,16 @@ export default function Ranges({ focus, onLearn }: { focus: RangeFocus | null; o
               <div className="chips">
                 {villains.map((p) => (
                   <button key={p} className={`chip ${p === spot.villain ? 'active' : ''}`} aria-pressed={p === spot.villain} onClick={() => pick(spot.kind, spot.hero, p)}>{p}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {DEPTH_KINDS.includes(spot.kind) && (
+            <div className="picker">
+              <span className="picker-label">筹码深度</span>
+              <div className="chips">
+                {([40, undefined, 200] as const).map((d) => (
+                  <button key={d ?? 100} className={`chip ${d === spot.depth ? 'active' : ''}`} aria-pressed={d === spot.depth} onClick={() => pick(spot.kind, spot.hero, spot.villain, undefined, undefined, d)}>{d ?? 100}BB</button>
                 ))}
               </div>
             </div>
@@ -242,6 +252,8 @@ export default function Ranges({ focus, onLearn }: { focus: RangeFocus | null; o
                 ? <li>这些表是用纳什均衡（Nash）算出来的：所有人筹码一样、按筹码计算（不考虑锦标赛奖金分配），只考虑第一个跟注的人。</li>
                 : LIVE_KINDS.includes(spot.kind)
                 ? <li>线下表按 100BB、对手偏松偏被动来调整，不是 Solver 解；目的是在线下牌桌上好用、好记。</li>
+                : spot.depth
+                ? <li>{spot.depth}BB 的表是从 100BB 的表按常见的筹码深度调整推出来的（见上面的说明），不是单独解出来的 Solver 结果；用来理解「筹码深浅怎么改变打法」，频率比 100BB 的表更粗略。</li>
                 : <li>这些是{spot.kind === 'bvb' ? '' : ' 6 人桌、'}100BB 深度的近似 Solver 范围，已经四舍五入成好记的频率，不是精确解。对手明显很松或很紧时，应该相应调整。</li>}
             </ul>
           </section>

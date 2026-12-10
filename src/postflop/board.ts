@@ -21,7 +21,7 @@ export const inPosition = (a: Position, b: Position) => ORDER_POST.indexOf(a) > 
 export const MATCHUPS: Matchup[] = (() => {
   const out: Matchup[] = [];
   for (const s of SPOTS) {
-    if (s.kind !== 'vsOpen') continue;
+    if (s.kind !== 'vsOpen' || s.depth) continue;
     const rfi = SPOT_BY_ID.get(`rfi-${s.villain}`);
     if (rfi && s.call.size) {
       out.push({

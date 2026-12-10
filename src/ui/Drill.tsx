@@ -3,7 +3,7 @@ import {
   DrillOptions, DrillStats, emptyStats, loadDrillStats, nextQuestion, Pool, Question, recordAnswer,
   saveDrillStats, Verdict, weakSpots,
 } from '../gto/drill';
-import { SPOT_BY_ID, SpotKind } from '../gto/ranges';
+import { DEPTH_KINDS, SPOT_BY_ID, SpotKind } from '../gto/ranges';
 import { recordRange } from '../train/record';
 import { RangeGrid } from './Ranges';
 import { preChapterFor } from '../learn/preflop-guide';
@@ -59,7 +59,7 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart, onLea
   useEffect(() => localStorage.setItem(OPTS_KEY, JSON.stringify(base)), [base]);
 
   // New question whenever the question pool changes.
-  const optsKey = `${opts.kinds.join()}|${opts.pool}|${opts.spotId ?? ''}`;
+  const optsKey = `${opts.kinds.join()}|${opts.pool}|${opts.spotId ?? ''}|${opts.depth ?? 100}`;
   useEffect(() => {
     setQ((prev) => nextQuestion(opts, loadDrillStats(), prev));
     setAnswered(false);
@@ -120,6 +120,17 @@ export default function Drill({ lockedSpot, onLock, onUnlock, onOpenChart, onLea
             <div className="chips">
               {KINDS.map(([k, name]) => (
                 <button key={k} className={`chip ${base.kinds.includes(k) ? 'active' : ''}`} aria-pressed={base.kinds.includes(k)} onClick={() => toggleKind(k)}>{name}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {!lockedTitle && base.kinds.some((k) => DEPTH_KINDS.includes(k)) && (
+          <div className="picker">
+            <span className="picker-label">筹码深度</span>
+            <div className="seg-group" role="radiogroup" aria-label="筹码深度">
+              {([40, 100, 200] as const).map((d) => (
+                <button key={d} role="radio" aria-checked={(base.depth ?? 100) === d} className={(base.depth ?? 100) === d ? 'active' : ''} onClick={() => setBase((b) => ({ ...b, depth: d }))}
+                  title="只影响 Open、面对 Open、面对 3Bet 三类">{d}BB</button>
               ))}
             </div>
           </div>

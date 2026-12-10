@@ -1,6 +1,7 @@
 import { RANKS } from '../engine/cards';
 import { GameState, LoggedAction, positionName } from '../engine/game';
 import { CALL_BB, CALL_SB, PUSH } from './pushfold-data';
+import { depthFor, depthSpots } from './depth';
 
 /*
  * Simplified 6-max, 100bb cash-game preflop charts.
@@ -28,6 +29,8 @@ export const POSITIONS_9: Position[] = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO
 export type SpotKind = 'rfi' | 'vsOpen' | 'vs3bet' | 'rfi9' | 'iso' | 'bvb' | 'push' | 'callpush';
 export const SHORT_KINDS: SpotKind[] = ['push', 'callpush'];
 export const LIVE_KINDS: SpotKind[] = ['rfi9', 'iso'];
+/** Kinds that have 40BB and 200BB versions. */
+export const DEPTH_KINDS: SpotKind[] = ['rfi', 'vsOpen', 'vs3bet'];
 
 export interface Freq { raise: number; call: number; fold: number }
 
@@ -47,6 +50,8 @@ export interface Spot {
   /** Short-stack charts: effective stack in BB and whether a 1BB big-blind ante is in play. */
   stack?: number;
   ante?: boolean;
+  /** 40BB / 200BB versions of the 6-max charts (see depth.ts); unset means 100BB. */
+  depth?: 40 | 200;
 }
 
 const R = (ch: string) => {
@@ -355,7 +360,10 @@ function shortSpots(): Spot[] {
   return out;
 }
 
-export const SPOTS: Spot[] = [...[...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO, ...BVB].map(build), ...shortSpots()];
+const BASE: Spot[] = [...RFI, ...VS_OPEN, ...VS_3BET, ...RFI9, ...ISO, ...BVB].map(build);
+export const SPOTS: Spot[] = [...BASE, ...shortSpots(), ...depthSpots(BASE, ALL_HANDS)];
+/** The chart for a spot at a given depth (100 = the plain chart); falls back to the plain chart. */
+export const atDepth = (s: Spot, d: 40 | 100 | 200): Spot => (d === 100 ? s : SPOT_BY_ID.get(`${s.id.split('@')[0]}@${d}`) ?? s);
 /** A chart range written back out in range syntax. */
 export function rangeText(m: Map<string, number>): string {
   return [...m].filter(([, w]) => w > 0).map(([h, w]) => (w < 1 ? `${h}:${w}` : h)).join(', ');
@@ -389,11 +397,30 @@ export function spotFor(c: PreflopCtx): SpotLookup {
   const pre = c.actions.filter((a) => a.street === 'preflop' && a.type !== 'post');
   const raises = pre.filter((a) => a.type === 'raise' || a.type === 'bet');
   const stackBB = c.stackStart / g.bb;
+  // 6-max Open / facing Open / facing 3Bet have 40BB and 200BB versions; everything else is 100BB.
+  const depth = full ? 100 : depthFor(stackBB);
+  const D = (sp: Spot) => atDepth(sp, depth);
   const deep = stackBB <= 22
     ? `你的筹码只有约 ${stackBB.toFixed(0)}BB，这时更该看「短筹码」里的全下或弃牌表，不要按 100BB 的表小加注。`
-    : Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
+    : depth !== 100 ? (Math.abs(stackBB - depth) > depth * 0.3 ? `你的筹码约 ${stackBB.toFixed(0)}BB，用的是 ${depth}BB 的表，仅供参考。` : undefined)
+      : Math.abs(stackBB - 100) > 25 ? `你的筹码约 ${stackBB.toFixed(0)}BB，范围表按 100BB 计算，仅供参考。` : undefined;
   const fullNote = full ? '这手是满桌，这里借用 6 人桌的表：前位的范围比 6 人桌更紧，你继续的范围也应该紧一些。' : undefined;
   const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' ') || undefined;
+
+  // 6-max with 22BB or less: the push/fold charts (6-max UTG uses the LJ chart: 5 players behind).
+  const short = !full && stackBB <= 22;
+  const nearest = PUSH_STACKS.reduce((a, b) => (Math.abs(b - stackBB) < Math.abs(a - stackBB) ? b : a));
+  const fr = (p: Position): Position => (p === 'UTG' ? 'LJ' : p);
+  const shortNote = `你的筹码约 ${stackBB.toFixed(0)}BB，按 ${nearest}BB 的全下或弃牌表（没有前注）。`;
+  if (short && raises.length === 0 && !pre.some((a) => a.type === 'call') && hero !== 'BB') {
+    const spot = SPOT_BY_ID.get(`push-${fr(hero)}-${nearest}`);
+    if (spot) return { spot, caveat: shortNote };
+  }
+  if (short && raises.length === 1 && raises[0].allIn && (hero === 'SB' || hero === 'BB') && !pre.some((a) => a.type === 'call')) {
+    const opener = positionName(raises[0].seat, g.button, n) as Position;
+    const spot = SPOT_BY_ID.get(`cp-${hero}-${fr(opener)}-${nearest}`);
+    if (spot) return { spot, caveat: shortNote };
+  }
 
   if (raises.length === 0) {
     const limps = pre.filter((a) => a.type === 'call').length;
@@ -414,12 +441,13 @@ export function spotFor(c: PreflopCtx): SpotLookup {
       };
     }
     if (hero === 'BB') return { spot: null, reason: '没人加注，你可以免费 Check 看 Flop。' };
-    return { spot: SPOT_BY_ID.get(full ? `rfi9-${hero}` : `rfi-${hero}`)!, caveat: deep };
+    return { spot: D(SPOT_BY_ID.get(full ? `rfi9-${hero}` : `rfi-${hero}`)!), caveat: deep };
   }
   if (raises.length === 1) {
     const opener = positionName(raises[0].seat, g.button, n) as Position;
-    const spot = SPOT_BY_ID.get(`vs-${AS_DEFENDER_6[hero] ?? hero}-${AS_OPENER_6[opener] ?? opener}`);
-    if (!spot) return { spot: null, reason: '这个位置组合没有范围表。' };
+    const plain = SPOT_BY_ID.get(`vs-${AS_DEFENDER_6[hero] ?? hero}-${AS_OPENER_6[opener] ?? opener}`);
+    if (!plain) return { spot: null, reason: '这个位置组合没有范围表。' };
+    const spot = D(plain);
     const firstRaiseIdx = pre.indexOf(raises[0]);
     const limpers = pre.slice(0, firstRaiseIdx).some((a) => a.type === 'call');
     const callers = pre.slice(firstRaiseIdx + 1).filter((a) => a.type === 'call').length;
@@ -436,8 +464,9 @@ export function spotFor(c: PreflopCtx): SpotLookup {
     };
   }
   if (raises.length === 2 && raises[0].seat === heroSeat) {
-    const spot = SPOT_BY_ID.get(`3b-${AS_OPENER_6[hero] ?? hero}`);
-    if (!spot) return { spot: null, reason: '这个位置没有范围表。' };
+    const plain = SPOT_BY_ID.get(`3b-${AS_OPENER_6[hero] ?? hero}`);
+    if (!plain) return { spot: null, reason: '这个位置没有范围表。' };
+    const spot = D(plain);
     const tb = positionName(raises[1].seat, g.button, n);
     return { spot, caveat: join(`3Bet 来自 ${tb}。`, fullNote, deep) };
   }

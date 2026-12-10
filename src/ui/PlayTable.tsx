@@ -23,7 +23,8 @@ import { CoachSummary, DecisionItem, DecisionList } from './Coach';
 import { describeFreq, FreqBar, RangeFocus } from './Ranges';
 import { CardView, describeAction, fmtBB, fmtSigned, SeatView, TableView } from './common';
 
-const SB = 50, BB = 100, START = 100 * BB;
+const SB = 50, BB = 100;
+export const DEPTH_CHOICES = [20, 40, 100, 200];
 const hudText = (s: SeatStats | undefined) => `${hudLine(s)} · ${s?.hands ?? 0} 手`;
 const NAMES = ['你', '阿杰', '小美', '老王', 'Lucy', '大刘'];
 
@@ -55,9 +56,10 @@ function loadTable(): SavedTable | null {
 }
 
 const SETTINGS_KEY = 'poker.settings.v1';
-interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean; reset100: boolean; hud: boolean; blind: boolean }
+/** depth: starting stack in BB (the charts and the coach switch tables by stack size). */
+interface Settings { lineup: string; hints: boolean; coach: boolean; autoNext: boolean; fast: boolean; reset100: boolean; hud: boolean; blind: boolean; depth: number }
 const loadSettings = (): Settings => ({
-  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false, reset100: true, hud: true, blind: false,
+  lineup: 'mixed', hints: true, coach: true, autoNext: false, fast: false, reset100: true, hud: true, blind: false, depth: 100,
   ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 });
 
@@ -68,6 +70,9 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
     setSettings(s);
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   };
+  const START = settings.depth * BB;
+  // A new depth applies from the next hand for everyone.
+  const depthChanged = useRef(false);
 
   // Table state survives page refreshes (stacks, button, the hand in progress, session totals).
   const [saved] = useState(loadTable);
@@ -118,9 +123,10 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
 
   const deal = () => {
     if (heroBroke) return;
-    // 每手 100BB: everyone starts every hand at 100BB (what the GTO charts assume).
-    // Otherwise stacks carry over, and bots that drop below 40BB reload to 100BB so the table stays deep.
-    const st = settings.reset100 ? Array(6).fill(START) : stacks.map((s, i) => (i > 0 && s < 40 * BB ? START : s));
+    // 每手重置: everyone starts every hand at the chosen depth (what the charts for that depth assume).
+    // Otherwise stacks carry over, and bots that drop below 40% of it reload so the table keeps its depth.
+    const st = settings.reset100 || depthChanged.current ? Array(6).fill(START) : stacks.map((s, i) => (i > 0 && s < START * 0.4 ? START : s));
+    depthChanged.current = false;
     const btn = (button + 1) % 6;
     setStacks(st);
     setButton(btn);
@@ -259,10 +265,20 @@ export default function PlayTable({ onHandSaved, onOpenRange }: { onHandSaved: (
           <label><input type="checkbox" checked={settings.autoNext} onChange={(e) => set({ autoNext: e.target.checked })} /> 自动下一手</label>
           <label><input type="checkbox" checked={settings.fast} onChange={(e) => set({ fast: e.target.checked })} /> 快速</label>
           <label title="每手开始时所有人都重置为 100BB（GTO 范围表按 100BB 计算）。关掉后筹码会一手手延续。">
-            <input type="checkbox" checked={settings.reset100} onChange={(e) => set({ reset100: e.target.checked })} /> 每手 100BB
+            <input type="checkbox" checked={settings.reset100} onChange={(e) => set({ reset100: e.target.checked })} /> 每手重置筹码
+          </label>
+          <label title="所有人的起始筹码。范围表、提示和教练会按筹码深度换表：20BB 以下看全下或弃牌，40BB 和 200BB 有各自的表">
+            筹码
+            <select value={settings.depth} onChange={(e) => {
+              const d = Number(e.target.value);
+              set({ depth: d });
+              if (betweenHands) setStacks(Array(6).fill(d * BB)); else depthChanged.current = true;
+            }}>
+              {DEPTH_CHOICES.map((d) => <option key={d} value={d}>{d}BB</option>)}
+            </select>
           </label>
           {!settings.reset100 && betweenHands && stacks[0] < START && stacks[0] >= BB && (
-            <button onClick={rebuy}>补码到 100BB</button>
+            <button onClick={rebuy}>补码到 {settings.depth}BB</button>
           )}
           {betweenHands && session.hands > 0 && <button onClick={resetTable}>重新开局</button>}
           <span className="session" title="从打开牌桌或「重新开局」起累计的手数和盈亏（不受每手重置影响）">本次：{session.hands} 手，<b className={session.net >= 0 ? 'pos' : 'neg'}>{fmtSigned(session.net, BB)}</b></span>
@@ -574,7 +590,7 @@ function Hints({ game, onOpenRange, styles, hideTypes, hud }: { game: GameState;
         </div>
       )}
       {reads.size > 0 && <ClassLegend />}
-      <div className="hint-foot">GTO 范围是 6 人桌 100BB 的近似 Solver 范围；Equity 是模拟结果。范围估计按常规玩家的打法从他翻前和翻后的动作推算，对跟注站、疯狂玩家会偏。</div>
+      <div className="hint-foot">GTO 范围按你的筹码换表：100BB 是近似 Solver 范围，40BB、200BB 由它按筹码深度调整推出，20BB 及以下用全下或弃牌表；Equity 是模拟结果。范围估计按常规玩家的打法从他翻前和翻后的动作推算，对跟注站、疯狂玩家会偏。</div>
     </div>
   );
 }

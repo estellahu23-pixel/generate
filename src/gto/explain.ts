@@ -1,3 +1,4 @@
+import { depthLine } from './depth';
 import { RANKS } from '../engine/cards';
 import { callEV, pushEV } from './pushfold';
 import { behindOf, freqOf, Freq, Spot, spotTotals } from './ranges';
@@ -186,5 +187,5 @@ export function whyLines(spot: Spot, hand: string): string[] {
   if (spot.kind === 'push' || spot.kind === 'callpush') return shortLines(spot, hand);
   // In the BB facing a limp nothing folds: the family edge and "usually fold this" lines don't apply.
   if ((spot.kind === 'iso' || spot.kind === 'bvb') && spot.hero === 'BB') return [raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
-  return [familyLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
+  return [familyLine(spot, hand), depthLine(spot, hand), handLine(hand), raiseCallLine(spot, hand), contextLine(spot)].filter((x): x is string => !!x);
 }

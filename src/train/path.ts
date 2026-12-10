@@ -132,12 +132,15 @@ export const STAGES: Stage[] = [
     ],
   },
   {
-    id: 'short', title: '短筹码：全下或弃牌', optional: true,
-    why: '筹码只剩 20BB 以下时，小加注后被 3Bet 只能弃牌，直接全下更好。不打锦标赛也会遇到短筹码的对手。可选，不影响后面的进度。',
+    id: 'short', title: '筹码深度：短筹码、40BB 和 200BB', optional: true,
+    why: '筹码只剩 20BB 以下时，小加注后被 3Bet 只能弃牌，直接全下更好；40BB 时再加注就等于全下；200BB 时投机牌更值钱。线下买入深浅不一，对手的筹码也常常和你不一样。可选，不影响后面的进度。',
     reqs: [
       READ('短筹码', 'p-short'),
       { kind: 'acc', label: '范围练习：短筹码全下', keys: [R('push')], n: 40, acc: 0.8 },
       { kind: 'acc', label: '范围练习：面对全下', keys: [R('callpush')], n: 40, acc: 0.8 },
+      READ('筹码深度', 'p-depth'),
+      { kind: 'acc', label: '范围练习：40BB', keys: ['range:depth40'], n: 30, acc: 0.8 },
+      { kind: 'acc', label: '范围练习：200BB', keys: ['range:depth200'], n: 30, acc: 0.8 },
     ],
   },
   {

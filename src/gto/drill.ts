@@ -1,11 +1,12 @@
 import { Card, makeCard, RANKS } from '../engine/cards';
-import { ALL_HANDS, combosOf, Freq, freqOf, gridLabel, POSITIONS, SPOT_BY_ID, Spot, SpotKind, SPOTS } from './ranges';
+import { ALL_HANDS, combosOf, DEPTH_KINDS, Freq, freqOf, gridLabel, POSITIONS, SPOT_BY_ID, Spot, SpotKind, SPOTS } from './ranges';
 
 export type Answer = 'raise' | 'call' | 'fold';
 export type Pool = 'edge' | 'all' | 'mistakes';
 export type Verdict = 'correct' | 'mixed' | 'wrong';
 
-export interface DrillOptions { kinds: SpotKind[]; pool: Pool; spotId?: string }
+/** depth: 40 / 100 / 200BB for the 6-max Open, facing Open and facing 3Bet charts (default 100). */
+export interface DrillOptions { kinds: SpotKind[]; pool: Pool; spotId?: string; depth?: 40 | 100 | 200 }
 export interface Question { spotId: string; hand: string; cards: [Card, Card] }
 
 type Rng = () => number;
@@ -56,7 +57,8 @@ export function cardsFor(hand: string, rng: Rng = Math.random): [Card, Card] {
 
 export function spotsFor(opts: DrillOptions): Spot[] {
   if (opts.spotId && SPOT_BY_ID.has(opts.spotId)) return [SPOT_BY_ID.get(opts.spotId)!];
-  const list = SPOTS.filter((s) => opts.kinds.includes(s.kind));
+  const d = opts.depth ?? 100;
+  const list = SPOTS.filter((s) => opts.kinds.includes(s.kind) && (!DEPTH_KINDS.includes(s.kind) || (s.depth ?? 100) === d));
   return list.length ? list : SPOTS;
 }
 
@@ -153,6 +155,7 @@ export function weakSpots(s: DrillStats, minN = 5, limit = 3) {
 
 /** One-line description of the situation, as it would happen at the table. */
 export function situation(spot: Spot): string {
+  if (spot.depth) return `有效筹码 ${spot.depth}BB。${situation({ ...spot, depth: undefined })}`;
   if (spot.kind === 'rfi') return `前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
   if (spot.kind === 'rfi9') return `9 人桌，前面所有人都 Fold，轮到你在 ${spot.hero} 行动。`;
   if (spot.kind === 'push') {

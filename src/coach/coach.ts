@@ -24,6 +24,7 @@ export type LeakTag =
   | 'vsopen-tight' | 'vsopen-loose-call' | 'vsopen-passive' | 'vsopen-loose-3bet'
   | 'vs3bet-overfold' | 'vs3bet-loose'
   | 'iso-passive' | 'iso-loose' | 'bvb'
+  | 'push-tight' | 'push-loose' | 'callpush-tight' | 'callpush-loose'
   | 'post-bad-call' | 'post-tight-fold'
   | 'post-missed-value' | 'post-thin-value' | 'post-bad-bluff' | 'post-missed-bluff' | 'post-sizing';
 
@@ -83,6 +84,10 @@ export const LEAKS: Record<LeakTag, { title: string; advice: string }> = {
   bvb: { title: '盲注对抗（SB Limp）打法有误', advice: 'SB 用混合 Limp 打法时：最强的牌和一部分很难打的弱牌 Raise，中间的牌 Limp，最差的 Fold。BB 面对 SB Limp 永远不弃牌，强牌和少量弱牌加注，其余 Check。' },
   'iso-loose': { title: '面对 Limp 玩得太宽', advice: '有人 Limp 不代表什么牌都能玩：弱的不同花牌跟着进池，翻牌后常常被压制。没有在表里的牌直接 Fold。' },
   'vs3bet-loose': { title: '被 3Bet 后继续得太宽', advice: '面对 3Bet，底池已经很大，弱牌继续会在翻牌后很难打。只用范围里的牌继续。' },
+  'push-tight': { title: '短筹码该全下时弃牌', advice: '筹码 20BB 左右时，前面都弃牌就是偷盲的好机会：全下范围比 100BB 的开池范围宽得多，尤其在后位和 SB。看「短筹码」的全下表。' },
+  'push-loose': { title: '短筹码全下太宽（或该全下时小加注）', advice: '全下范围随位置变化很大：前位后面还有很多人，只能用强牌。另外，短筹码时不要小加注，要么全下要么弃。' },
+  'callpush-tight': { title: '面对短筹码全下弃得太多', advice: '在盲注位已经投了钱，对手又是短筹码全下（范围很宽），跟注所需的胜率比想象的低。看「面对全下」的表。' },
+  'callpush-loose': { title: '跟全下太宽', advice: '跟注只能靠摊牌赢，所以跟注范围要比全下范围紧：全下的人还有对手弃牌这一种赢法。' },
   'post-bad-call': { title: '翻牌后跟注价格不够', advice: '跟注前先算 Pot Odds：需要的胜率 = 跟注额 ÷（底池 + 跟注额）。胜率明显不够时，除非有很大的隐含赔率，否则应该弃牌。' },
   'post-missed-value': { title: '强牌没有下注拿价值', advice: '你的牌对他会跟注的那部分牌仍然领先时，就该下注。Check 让比你差的牌免费看牌，River 上更是直接少赢一注。' },
   'post-thin-value': { title: '中等牌下注，只被更好的牌跟', advice: '下注前想一想：他哪些比你差的牌会跟？如果比你差的都会弃、跟的都比你强，这注就是在亏钱。中等牌多 Check，留着摊牌。' },
@@ -96,6 +101,8 @@ function preflopLeak(kind: Spot['kind'], a: Answer, f: { raise: number; call: nu
   const cont = f.raise + f.call;
   if (kind === 'rfi' || kind === 'rfi9') return a === 'fold' ? 'rfi-tight' : a === 'call' ? 'limp' : 'rfi-loose';
   if (kind === 'bvb') return 'bvb';
+  if (kind === 'push') return a === 'fold' ? 'push-tight' : 'push-loose';
+  if (kind === 'callpush') return a === 'fold' ? 'callpush-tight' : 'callpush-loose';
   if (kind === 'iso') {
     if (a === 'raise') return 'iso-loose';
     return f.raise >= 0.5 || (a === 'fold' && cont >= 0.5) ? 'iso-passive' : 'iso-loose';
@@ -119,18 +126,23 @@ export function gradePreflop(c: HandCtx, index: number): Decision | null {
   // A limp from the SB is graded against the SB limp chart rather than the raise-or-fold one.
   const spot = look.spot.hero === 'SB' && (look.spot.kind === 'rfi' || look.spot.kind === 'rfi9') && ans === 'call' ? SPOT_BY_ID.get('bvb-SB')! : look.spot;
   const f = freqOf(spot, hand);
-  // In an open-raise spot a "call" is a limp.
-  const open = spot.kind === 'rfi' || spot.kind === 'rfi9';
-  const v = open && ans === 'call' ? 'wrong' : grade(spot, hand, ans);
-  const name = (x: Answer) => (x === 'raise' ? spot.raiseLabel : x === 'call' ? (open ? 'Limp' : spot.callLabel) : 'Fold');
+  // In an open-raise spot a "call" is a limp. In a call-the-all-in chart the calls are stored as its raise action.
+  const open = spot.kind === 'rfi' || spot.kind === 'rfi9' || spot.kind === 'push';
+  const g: Answer = spot.kind === 'callpush' && ans === 'call' ? 'raise' : ans;
+  const v = open && ans === 'call' ? 'wrong' : grade(spot, hand, g);
+  const name = (x: Answer) => (x === 'raise' ? (a.allIn || spot.raiseLabel !== 'All-in' ? spot.raiseLabel : `加注到 ${+((a.to ?? 0) / c.bb).toFixed(1)}BB`) : x === 'call' ? (open ? 'Limp' : spot.callLabel) : 'Fold');
   const chart = describe(spot, f);
-  const did = `${spot.hero} 用 ${hand} ${name(ans)}`;
+  const did = `${spot.hero} 用 ${hand} ${name(g)}`;
+  // The chart says all-in, and a small raise was made instead: the hand was right, the size was not.
+  if (g === 'raise' && spot.raiseLabel === 'All-in' && !a.allIn && v !== 'wrong') {
+    return { index, street: 'preflop', verdict: 'ok', title: did, detail: `这手牌该继续，但范围表是直接全下（${chart}）：筹码这么浅，小加注被再加注时已经弃不掉，不如一次全下。${look.caveat ? ` ${look.caveat}` : ''}`, spotId: spot.id, hand };
+  }
   if (v === 'correct') return { index, street: 'preflop', verdict: 'good', title: `${did}`, detail: `符合范围表（${chart}）。`, spotId: spot.id, hand };
   if (v === 'mixed') return { index, street: 'preflop', verdict: 'ok', title: `${did}`, detail: `可以，但范围表主要是 ${chart}。`, spotId: spot.id, hand };
   return {
     index, street: 'preflop', verdict: 'mistake', title: `${did}`,
     detail: `范围表：${chart}。${whyLines(spot, hand)[0]}${look.caveat ? ` ${look.caveat}` : ''}`,
-    leak: preflopLeak(spot.kind, ans, f), spotId: spot.id, hand,
+    leak: preflopLeak(spot.kind, g, f), spotId: spot.id, hand,
   };
 }
 

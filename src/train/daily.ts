@@ -1,5 +1,5 @@
 import { cardsFor, loadDrillStats, nextQuestion, Question } from '../gto/drill';
-import { SpotKind, SPOT_BY_ID } from '../gto/ranges';
+import { DEPTH_KINDS, SpotKind, SPOT_BY_ID } from '../gto/ranges';
 import { nextPQuestion, PQuestion, PType } from '../postflop/drills';
 import { dayKey } from './log';
 import type { MySpot } from '../coach/myhands';
@@ -87,6 +87,10 @@ export function ask(slot: Slot, rng: Rng = Math.random): Asked {
   const [type, arg] = slot.key.split(':');
   if (type === 'post') return { kind: 'post', q: nextPQuestion([arg as PType], rng) };
   if (type === 'spot') return { kind: 'range', q: nextQuestion({ kinds: ALL_KINDS, pool: 'edge', spotId: arg }, loadDrillStats(), null, rng) };
+  if (arg.startsWith('depth')) {
+    const depth = Number(arg.slice(5)) as 40 | 200;
+    return { kind: 'range', q: nextQuestion({ kinds: DEPTH_KINDS, pool: 'edge', depth }, loadDrillStats(), null, rng) };
+  }
   return { kind: 'range', q: nextQuestion({ kinds: [arg as SpotKind], pool: 'edge' }, loadDrillStats(), null, rng) };
 }
 
@@ -105,7 +109,7 @@ export const saveSession = (s: Session | null) => (s ? localStorage.setItem(SKEY
 
 export const KEY_NAMES: Record<string, string> = {
   'range:rfi': 'Open 开池', 'range:vsOpen': '面对 Open', 'range:vs3bet': '面对 3Bet',
-  'range:rfi9': '9 人桌 Open', 'range:iso': '面对 Limp', 'range:bvb': '盲注对抗', 'range:push': '短筹码全下', 'range:callpush': '面对全下',
+  'range:rfi9': '9 人桌 Open', 'range:iso': '面对 Limp', 'range:bvb': '盲注对抗', 'range:push': '短筹码全下', 'range:callpush': '面对全下', 'range:depth40': '40BB 翻前', 'range:depth200': '200BB 翻前',
   'post:position': '位置', 'post:showdown': '谁赢', 'post:nuts': '找 Nuts', 'post:outs': '数 Outs', 'post:rule24': '2/4 法则',
   'post:potodds': 'Pot Odds', 'post:mdf': 'MDF', 'post:bluff': '诈唬比例', 'post:callfold': '跟还是弃', 'post:board': '牌面优势',
   'post:riversize': '河牌下注尺寸', 'post:equity': '胜率直觉', 'post:cbet': '翻牌 C-bet', 'post:vscbet': '面对 C-bet', 'post:exploit': '对手调整',

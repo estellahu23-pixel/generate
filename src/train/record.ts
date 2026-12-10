@@ -18,7 +18,7 @@ import { addMistake, itemId, loadReviews, ReviewItem, review } from './srs';
 export function recordRange(q: Question, v: Verdict, reviewId?: string): boolean {
   const ok = v !== 'wrong';
   const spot = SPOT_BY_ID.get(q.spotId);
-  if (spot) logAnswer(`range:${spot.kind}`, ok);
+  if (spot) logAnswer(spot.depth ? `range:depth${spot.depth}` : `range:${spot.kind}`, ok);
   if (reviewId) { review(reviewId, ok); return false; }
   if (!ok) { addMistake({ kind: 'range', spotId: q.spotId, hand: q.hand, from: 'drill' }); return true; }
   return false;
