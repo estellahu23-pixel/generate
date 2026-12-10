@@ -42,6 +42,12 @@ h1 .star{display:inline-block;width:.62em;height:.62em;margin-right:.22em;vertic
 .mode button{min-height:36px;border:0;background:none;border-radius:99px;padding:0 14px;display:inline-flex;gap:6px;align-items:center;color:var(--mute);font-size:15px}
 .mode button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 .mode button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(30,27,63,.18)}
+.syncb{flex:none;margin-bottom:6px;min-height:38px;border-radius:99px;padding:0 14px;display:inline-flex;gap:6px;align-items:center;font-size:15px;color:var(--mute);position:relative}
+.syncb svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round}
+.syncb i{width:7px;height:7px;border-radius:50%;background:var(--line)}.syncb i.ok{background:#3aa676}.syncb i.err{background:var(--coral)}.syncb i.busy{background:var(--foil);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+.syncp{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(360px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 12px 40px rgba(30,27,63,.18);display:grid;gap:10px}
+.syncp[hidden]{display:none}.syncp h3{margin:0}.syncp p{margin:0;font-size:15px}.syncp label{display:grid;gap:4px}.syncp input{width:100%}
 .navrow{position:relative;display:flex;align-items:center;gap:12px;margin-top:26px;border-bottom:1px solid var(--line)}
 nav{flex:1;display:flex;gap:2px;overflow-x:auto}
 nav a{flex:none;color:var(--mute);text-decoration:none;padding:12px 16px;font-size:16px;border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -211,7 +217,7 @@ select[hidden]{display:none}
 .sec{margin-top:24px}
 .sec h3{margin-bottom:6px}
 footer.wrap{color:var(--mute);font-size:13px;padding-top:22px;padding-bottom:40px;border-top:1px solid var(--line)}
-@media(max-width:600px){.ring{top:-40px;right:-60px;width:240px;opacity:.55}.mode button span{display:none}}
+@media(max-width:600px){.ring{top:-40px;right:-60px;width:240px;opacity:.55}.mode button span,.syncb span{display:none}}
 @media(prefers-reduced-motion:reduce){.cd,.coin{animation:none}.back{transition:none}.back:hover{transform:none}body{transition:none}}
 </style>
 </head>
@@ -240,6 +246,8 @@ footer.wrap{color:var(--mute);font-size:13px;padding-top:22px;padding-bottom:40p
   <nav id="nav">
     <a href="#tarot">塔罗</a><a href="#lenormand">雷诺曼</a><a href="#liuyao">六爻</a><a href="#bazi">八字</a><a href="#vedic">印占</a><a href="#history">记录</a>
   </nav>
+    <button type="button" class="syncb" id="syncBtn" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg><span id="syncLab">同步</span><i id="syncDot"></i></button>
+    <div class="syncp" id="syncPanel" hidden></div>
     <div class="mode" role="group" aria-label="显示模式">
       <button type="button" data-mode="light" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>白天</span></button>
       <button type="button" data-mode="dark" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>夜晚</span></button>
@@ -334,7 +342,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
 const shuffle=(arr,r=rnd)=>{const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=r(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-const store={get(){try{return JSON.parse(localStorage.getItem('divi.hist')||'[]')}catch(e){return[]}},set(v){try{localStorage.setItem('divi.hist',JSON.stringify(v))}catch(e){}}};
+let syncDirty=()=>{};
+const store={get(){try{return JSON.parse(localStorage.getItem('divi.hist')||'[]')}catch(e){return[]}},set(v){try{localStorage.setItem('divi.hist',JSON.stringify(v))}catch(e){}syncDirty()}};
 const save=rec=>{const h=store.get();h.unshift({...rec,t:Date.now()});store.set(h.slice(0,200))};
 
 /* ---------- tarot data ---------- */
@@ -612,7 +621,7 @@ const pr=(list,a,b)=>list.split(' ').some(x=>x===a+b||x===b+a);
 const zrel=(a,b)=>{const r=[];if((ZHI.indexOf(a)+6)%12===ZHI.indexOf(b))r.push('冲');if(pr('子丑 寅亥 卯戌 辰酉 巳申 午未',a,b))r.push('合');if(pr('申子 子辰 亥卯 卯未 寅午 午戌 巳酉 酉丑',a,b))r.push('半合');if(pr('子卯 寅巳 巳申 申寅 丑戌 戌未 未丑',a,b)||(a===b&&'辰午酉亥'.includes(a)))r.push('刑');if(pr('子未 丑午 寅巳 卯辰 申亥 酉戌',a,b))r.push('害');return r};
 const grel=(a,b)=>pr('甲己 乙庚 丙辛 丁壬 戊癸',a,b)?['合']:pr('甲庚 乙辛 丙壬 丁癸',a,b)?['冲']:[];
 const relTo=(gz,P)=>P.flatMap(p=>[...grel(gz[0],p.gz[0]).map(t=>`${t}${p.lab[0]}干`),...zrel(gz[1],p.gz[1]).map(t=>`${t}${p.lab[0]}支`)]);
-const lsx={get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const lsx={get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k!=='divi.vchart')syncDirty()}};
 let profiles=lsx.get('divi.profiles',[]),active=lsx.get('divi.active',null),yunSel=null;
 const SAMPLE={id:'sample',name:'示例档案',date:'1995-08-16',time:'14:20',sex:'0',lon:'121.47',lat:'31.23',tz:'8',city:'上海',noTime:false};
 const cur=()=>profiles.find(p=>p.id===active)||profiles[0]||SAMPLE;
@@ -860,6 +869,62 @@ const route=()=>{const v=(location.hash.slice(1)||'tarot');const id=['tarot','le
   if(id==='history')hist();if(id==='bazi')renderBazi();if(id==='vedic')renderVedic();};
 window.addEventListener('hashchange',route);
 {const d=new Date();$('#dateLine').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`}
+
+/* ---------- cloud sync ---------- */
+const SK=['divi.profiles','divi.active','divi.hist'];
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
+const SY={code:ls('divi.sync'),busy:false,err:'',at:+ls('divi.syncAt')||0,timer:null};
+const snap=()=>{const o={};SK.forEach(k=>{const v=ls(k);if(v!=null)o[k]=v});return o};
+const jp=(s,d)=>{try{return s?JSON.parse(s):d}catch(e){return d}};
+function applySnap(d){SK.forEach(k=>ls(k,d[k]==null?null:d[k]));profiles=lsx.get('divi.profiles',[]);active=lsx.get('divi.active',null);yunSel=null;vDasha=null;route()}
+function mergeSnap(a,b){ // union of two snapshots; b (server) wins for the same profile id
+  const pa=jp(a['divi.profiles'],[]),pb=jp(b['divi.profiles'],[]),P=[...pb,...pa.filter(x=>!pb.some(y=>y.id===x.id))];
+  const ha=jp(a['divi.hist'],[]),hb=jp(b['divi.hist'],[]),H=[...hb,...ha.filter(x=>!hb.some(y=>y.t===x.t))].sort((x,y)=>y.t-x.t).slice(0,200);
+  return{'divi.profiles':JSON.stringify(P),'divi.active':b['divi.active']||a['divi.active']||JSON.stringify(P[0]?.id??null),'divi.hist':JSON.stringify(H)};
+}
+async function syncReq(method,body){
+  const r=await fetch('/api/sync',{method,headers:{'X-Sync-Code':SY.code,'Content-Type':'application/json'},body:body&&JSON.stringify(body),cache:'no-store'});
+  if(!r.ok)throw new Error(r.status===429?'请求太频繁，稍后再试':r.status===404||r.status===405?'当前页面不支持云同步，请用 Railway 网址打开':'服务器出错（'+r.status+'）');
+  const j=await r.json().catch(()=>{throw new Error('当前页面不支持云同步，请用 Railway 网址打开')});return j;
+}
+async function syncRun(kind){ // kind: 'pull' | 'push' | 'join'
+  if(!SY.code)return;clearTimeout(SY.timer);SY.busy=true;SY.err='';syncUI();
+  try{
+    if(kind==='push'){await syncReq('PUT',{data:snap()});ls('divi.syncPending',null)}
+    else{const j=await syncReq('GET');
+      if(!j.data){await syncReq('PUT',{data:snap()});ls('divi.syncPending',null)}
+      else if(kind==='join'||ls('divi.syncPending')){const m=mergeSnap(snap(),j.data);applySnap(m);await syncReq('PUT',{data:m});ls('divi.syncPending',null)}
+      else applySnap(j.data)}
+    SY.at=Date.now();ls('divi.syncAt',String(SY.at));
+  }catch(e){SY.err=e.message||'网络不通，改动会在下次联网时上传'}
+  SY.busy=false;syncUI();
+}
+syncDirty=()=>{if(!SY.code)return;ls('divi.syncPending','1');clearTimeout(SY.timer);SY.timer=setTimeout(()=>syncRun('push'),900)};
+const hm=t=>{const d=new Date(t);return`${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+function syncUI(){
+  $('#syncDot').className=!SY.code?'':SY.busy?'busy':SY.err?'err':'ok';
+  $('#syncLab').textContent=SY.code?(SY.busy?'同步中':SY.err?'同步失败':'已同步'):'同步';
+  const P=$('#syncPanel');if(P.hidden)return;
+  P.innerHTML=SY.code?`<h3>云同步已开启</h3>
+    <p>档案和占卜记录会自动保存到云端。在另一台设备上点「同步」，输入同一个同步码就能看到。</p>
+    <p class="dim">同步码：<b class="serif" style="color:var(--ink)">${esc(SY.code)}</b><br>${SY.err?`<span style="color:var(--coral)">${esc(SY.err)}</span>`:SY.at?'最近同步 '+hm(SY.at):''}</p>
+    <div class="controls" style="margin:0"><button class="pri" data-s="now">立即同步</button><button data-s="off">在这台设备上关闭</button></div>
+    <p class="dim" style="font-size:13px">关闭后，这台设备上的数据还在，云端的数据也还在。</p>`
+  :`<h3>开启云同步</h3>
+    <p>设一个只有你知道的同步码。手机和电脑输入同一个码，档案和占卜记录就会自动同步。</p>
+    <label class="dim" style="font-size:14px">同步码（至少 6 位）<input id="syncIn" type="text" autocomplete="off" spellcheck="false" placeholder="例如：自己记得住的一句话"></label>
+    <div class="controls" style="margin:0"><button class="pri" data-s="on">开启同步</button><button data-s="gen">随机生成一个</button></div>
+    <p class="dim" style="font-size:13px">同步码就是钥匙：知道它的人就能看到你的档案，所以别太简单；忘了就找不回来，记得存好。${SY.err?`<br><span style="color:var(--coral)">${esc(SY.err)}</span>`:''}</p>`;
+}
+$('#syncBtn').onclick=()=>{const P=$('#syncPanel');P.hidden=!P.hidden;$('#syncBtn').setAttribute('aria-expanded',!P.hidden);syncUI();if(!P.hidden&&!SY.code)$('#syncIn').focus()};
+document.addEventListener('click',e=>{const P=$('#syncPanel');if(!P.hidden&&!e.target.closest('#syncPanel,#syncBtn')){P.hidden=true;$('#syncBtn').setAttribute('aria-expanded','false')}});
+$('#syncPanel').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s;
+  if(a==='gen'){const A='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(12));$('#syncIn').value=[...r].map((x,i)=>(i&&i%4===0?'-':'')+A[x%A.length]).join('');return}
+  if(a==='on'){const v=$('#syncIn').value.trim();if(v.length<6){SY.err='同步码至少要 6 位';syncUI();return}SY.code=v;ls('divi.sync',v);syncRun('join')}
+  if(a==='now')syncRun(ls('divi.syncPending')?'push':'pull');
+  if(a==='off'){SY.code=null;SY.err='';ls('divi.sync',null);ls('divi.syncPending',null);syncUI()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SY.code&&!SY.busy)syncRun(ls('divi.syncPending')?'push':'pull')});
+syncUI();if(SY.code)syncRun(ls('divi.syncPending')?'push':'pull');
 route();
 }
 </script>

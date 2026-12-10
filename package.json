@@ -2,12 +2,9 @@
   "name": "divination-house",
   "version": "1.0.0",
   "private": true,
-  "description": "我的占卜小屋：塔罗、雷诺曼、六爻、八字",
+  "description": "我的占卜小屋：塔罗、雷诺曼、六爻、八字、印占",
   "scripts": {
-    "start": "serve app --no-clipboard -l tcp://0.0.0.0:${PORT:-3000}"
-  },
-  "dependencies": {
-    "serve": "14.2.4"
+    "start": "node server.js"
   },
   "engines": {
     "node": ">=18"
